@@ -2,10 +2,10 @@
 
 Ce dossier contient la réalisation complète du **Livrable 3** (*Reprendre et améliorer une preuve de concept*) pour le projet **`jobs-insights`**. Notre système est découpé en petits modules spécialisés ([`modele.py`](modele.py), [`cache_http.py`](cache_http.py), [`enrichissement.py`](enrichissement.py), [`collecteurs/`](collecteurs/__init__.py), [`pipeline.py`](pipeline.py), [`assistant_et_interface.py`](assistant_et_interface.py), [`vue_web.py`](vue_web.py), orchestrés par [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py)). Il collecte, filtre (14 codes CNP 2021 TI + fraîcheur 2026) et enrichit **de manière 100 % autonome** les offres et leurs fiches individuelles sur **5 sources complémentaires** au Québec et au Canada (**385 offres TI 2026 réelles uniques, 100 % avec description complète et compétences clés** sous [`data/`](data/)).
 
-> 🧭 **Pour comprendre facilement comment tout fonctionne de bout en bout :** lis [`FONCTIONNEMENT.md`](FONCTIONNEMENT.md).
+> 🧭 Projet autonome de collecte, d'analyse et d'aide à la candidature TI (Québec / Canada).
 
 Il intègre également :
-- **Piste 3 (Exploration, Vue Web & Format commun)** : Filtrage multicritère instantané hors ligne en CLI (`--filtrer`), suivi des nouveautés/disparues (`--nouveautes`, `data/historique-collectes.csv`), **Vue Web interactive complète** (`--web` / `python vue_web.py` pour tout tester sur navigateur), **Portail Web autonome** ([`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) via `--html`) et export au **Format Commun de la classe** ([`data/offres_format_commun.json`](data/offres_format_commun.json) via `--format-commun`, validé contre les 18 champs du modèle `JobOffer` de Grégory).
+- **Piste 3 (Exploration, Vue Web & Format commun)** : Filtrage multicritère instantané hors ligne en CLI (`--filtrer`), suivi des nouveautés/disparues (`--nouveautes`, `data/historique-collectes.csv`), **Vue Web interactive complète** (`--web` / `python vue_web.py` pour tout tester sur navigateur), **Portail Web autonome** ([`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) via `--html`) et export au **Format Commun** ([`data/offres_format_commun.json`](data/offres_format_commun.json) via `--format-commun`, validé contre les 18 champs du modèle `JobOffer`).
 - **Piste 4 (Assistant de candidature `JobTailor_V3`)** : Comparaison d'un CV étudiant (`.txt`, `.md`, `.docx`, `.json`) avec les 385 offres TI par **Score ATS (`/100`)** (`--cv`) et audit de **lettre de motivation** selon la méthode *Vous / Moi / Nous* (`--lettre`).
 
 ---
@@ -25,7 +25,7 @@ Il intègre également :
 - **[`data/offres_unifiees.json`](data/offres_unifiees.json)** : **385 offres TI 2026 uniques** (100 % collectées par notre propre script) après déduplication intra-source (15 fusions) et inter-sources (3 fusions sans perte entre plateformes, avec champs `doublons` et `nouvelle`).
 - **[`data/offres_unifiees.csv`](data/offres_unifiees.csv)** : Export tabulaire encodé en `utf-8-sig` (avec BOM UTF-8 et séparateur `;`) s'ouvrant directement dans Microsoft Excel sous Windows.
 - **[`data/historique-collectes.csv`](data/historique-collectes.csv)** : Journal CSV (`utf-8-sig`, `;`) ajoutant une ligne par collecte (date, total, nouvelles, disparues, répartition par source).
-- **[`data/offres_format_commun.json`](data/offres_format_commun.json)** : Les **385 offres TI** converties et validées contre le **schéma pivot de 18 champs (`JobOffer`)** défini par Grégory (`equipe/gregory/livrable3/models.py`).
+- **[`data/offres_format_commun.json`](data/offres_format_commun.json)** : Les **385 offres TI** converties et validées contre le **schéma pivot de 18 champs (`JobOffer`)**.
 - **[`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html)** : Portail Web interactif autonome (zéro serveur, protection XSS `textContent`) embarquant les 385 offres avec filtres par source, code CNP 2021, sous-domaine TI, région administrative du Québec, technologie, séniorité, comparateur de CV en direct (chargement .txt/.md/.json/.docx ou texte collé) et vérificateur de lettre de motivation.
 - **[`data/rapport_collecte.json`](data/rapport_collecte.json)** : Rapport statistique complet (compteurs par source, doublons fusionnés, répartition sur les **14 codes CNP 2021 TI**, les **6 sous-domaines TI**, les **17 régions administratives du Québec**, les **4 niveaux de séniorité** et le **top 30 des technologies**).
 - **[`echantillon_v2.json`](echantillon_v2.json)** : Échantillon léger vérifié de **22 offres multi-sources** au schéma complet de 36 champs.
@@ -34,7 +34,7 @@ Il intègre également :
 
 ## 2. Schéma de données enrichi (`JobBankOffer` — 36 champs)
 
-Chaque offre intègre l'ADN de `JobTailor_V3` et les meilleures briques de la classe (Grégory, Kandet, Hugo, Elvira) :
+Chaque offre intègre un schéma normalisé complet à 36 champs :
 - **Classification CNP 2021 TI & Domaine :** `code_cnp` (14 codes TI), `cnp_title`, `domaine_ti` (`tech_backend`, `tech_frontend`, `tech_support`, `devops_cloud`, `data_ia`, `cybersecurite`).
 - **Intitulés & Missions :** `titre`, `titre_employeur` (`.source-title-inner`), `missions_cles` (`list[str]`), `competences_cles` (`list[str]` — 48 technologies/outils TI + repli par code CNP `JobTailor_V3`), `description`.
 - **Études, Expérience & Séniorité :** `niveau_etudes`, `experience_requise`, `niveau_seniorite` (`Étudiant / Stage`, `Junior / DEC`, `Intermédiaire`, `Senior`), `est_stage`, `statut_stage`, `score_pertinence_dec` (`0-100`).

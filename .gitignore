@@ -1,6 +1,9 @@
 # Cache disque local 24h (Lot 3)
 cache/
 
+# Brouillons / docs locales non publiées
+FONCTIONNEMENT.md
+
 # Python
 __pycache__/
 *.py[codz]
