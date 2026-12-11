@@ -1,7 +1,6 @@
-# Plan Directeur — Livrable 3 (`jobs-insights` — Mamadou)
+# Plan Directeur — JobTailor (`Livrable 3` — Mamadou)
 
-> **Rôle de ce fichier (`plan.md`) :** Mémoire de travail et repère entre les conversations IA pour travailler **Lot par Lot** (1 conversation = 1 lot = 1 commit) sans saturer la fenêtre de contexte ni brûler les tokens.  
-> **Dossier de travail :** `equipe/mamadou/03-amelioration-preuve-de-concept/`
+> **Rôle de ce fichier (`plan.md`) :** Suivi d'architecture et feuille de route par lots pour le projet **JobTailor**.
 
 ---
 
@@ -35,8 +34,8 @@ Chaque offre collectée sur l'une des 5 sources est normalisée dans la `@datacl
 
 ## 3. Feuille de route par Lots (1 Lot = 1 Conversation = 1 Commit)
 
-### Lot 1 — Cadrage, analyse de la classe et plan directeur *(✅ Terminé)*
-- [x] Analyser les travaux du dépôt (Kandet, Hugo, Elvira, Ferdinand, Rayan, Grégory).
+### Lot 1 — Cadrage, analyse & plan directeur *(✅ Terminé)*
+- [x] Analyser les besoins de collecte multi-sources et le schéma de normalisation.
 - [x] Définir la stack (`requests` + `beautifulsoup4` dans `requirements.txt`).
 - [x] Rédiger le compte rendu manquant du Livrable 2 (`02-preuve-de-concept-scraping/compte-rendu.md`).
 - [x] Créer `plan.md` pour piloter les itérations.
@@ -60,18 +59,18 @@ Chaque offre collectée sur l'une des 5 sources est normalisée dans la `@datacl
 ### Lot 5 — Filtre de fraîcheur 2026, Filtrage hors ligne (`--filtrer`), Format Commun (`--format-commun`), Portail Web Interactif (`--html`) & Assistant Candidature JobTailor (`--cv`, `--lettre`) *(✅ Terminé)*
 - [x] **Filtre de fraîcheur 2026 (`is_recent_and_valid_offer`)** : Écarter les 16 anciennes offres Jobboom de 2023/2025 pour garantir **372 offres TI 100 % 2026 et valides**.
 - [x] **Filtrage multicritère hors ligne (`--filtrer`)** : Par ville, région administrative (17 régions QC), sous-domaine TI, code CNP 2021, technologie, séniorité, source, stages et salaire minimum.
-- [x] **Export au Format Commun de la classe (`--format-commun`)** : Générer [`data/offres_format_commun.json`](data/offres_format_commun.json) au schéma pivot `JobOffer` (17 champs) de Grégory.
+- [x] **Export au Format Commun (`--format-commun`)** : Générer [`data/offres_format_commun.json`](data/offres_format_commun.json) au schéma pivot `JobOffer` (18 champs).
 - [x] **Portail Web Interactif autonome (`--html`)** : Générer [`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) (zéro serveur, protection XSS `textContent`, filtres dynamiques, matching CV en direct, audit de lettre et export CSV Excel).
 - [x] **Assistant de candidature Piste 4 (`--cv` et `--lettre`)** : Lecture de CV `.txt`, `.md`, `.docx` (via `zipfile`) ou `.json`, classement des offres par **Score ATS (`/100`)** avec compétences maîtrisées vs manquantes, et audit de lettre de motivation selon la méthode *Vous / Moi / Nous* de `JobTailor_V3`.
 - [x] **Tests unitaires hors ligne étendus** : **21 tests unitaires OK en 0,20 s**.
 
-### Lot 6 — Nouveautés/disparues, règle de fusion Dan, format commun 18 champs & nettoyage du cache *(✅ Terminé)*
+### Lot 6 — Nouveautés/disparues, règle de fusion inter-sources, format commun 18 champs & nettoyage du cache *(✅ Terminé)*
 - [x] **Nouveautés & offres disparues (`--nouveautes`, `data/historique-collectes.csv`)** : Comparaison par clé `(source, source_id)` avant écrasement de `offres_unifiees.json`, marquage `nouvelle: bool`, liste des disparues dans `rapport_collecte.json` et option `--purger --garder-historique`.
-- [x] **Règle de fusion (inspirée de `equipe/dan/livrable3/regroupement.py`)** : Conservation de l'offre la plus complète, comblement des champs vides uniquement, champ `doublons`, maintien des offres distinctes du même site et mention `Aussi publié sur : ...` dans les rapports.
-- [x] **Validation Format Commun (`JobOffer` 18 champs)** : Contrôle strict dans `--verifier` contre `equipe/gregory/livrable3/models.py` (385/385 offres valides).
+- [x] **Règle de fusion inter-sources** : Conservation de l'offre la plus complète, comblement des champs vides uniquement, champ `doublons`, maintien des offres distinctes du même site et mention `Aussi publié sur : ...` dans les rapports.
+- [x] **Validation Format Commun (`JobOffer` 18 champs)** : Contrôle strict dans `--verifier` sur l'ensemble des champs et types (385/385 offres valides).
 - [x] **Nettoyage du cache (`--nettoyer-cache`)** : Suppression des pages disparues et expirées (> 24 h) avec affichage des pages et Mo libérés.
 - [x] **Fiabilité collecte & Vue Web (`--web`, `vue_web.py`)** : Retries réseau sur `429`/`5xx`/timeouts, correction des faux positifs de stage sur les postes Senior, et serveur Web local (`http://127.0.0.1:8000`) pour tout tester depuis le navigateur.
-- [x] **Découpage modulaire & documentation claire** : Séparation en petits modules (`modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `assistant_et_interface.py`, `vue_web.py`, CLI `poc_guichet_cnp_v2.py`) + guide [`FONCTIONNEMENT.md`](FONCTIONNEMENT.md) sans jargon.
+- [x] **Découpage modulaire** : Séparation en petits modules (`modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `assistant_et_interface.py`, `vue_web.py`, CLI `poc_guichet_cnp_v2.py`).
 - [x] **Tests unitaires & validation complète** : **28 tests unitaires OK** + `tester_tout.ps1` et `tester_tout.ps1 -Complet` (**19/19 PASS**).
 
 ---
@@ -85,4 +84,4 @@ Chaque offre collectée sur l'une des 5 sources est normalisée dans la `@datacl
 | **Lot 3** | Cache disque local 24 h & Pagination | ✅ Fait | `poc_guichet_cnp_v2.py`, `test_poc_guichet_cnp_v2.py`, `.gitignore` | **10 tests OK (0,04 s)** |
 | **Lot 4** | Collecte autonome 5 sources + Enrichissement `JobTailor` + CNP + `data/*.json` | ✅ Fait | `poc_guichet_cnp_v2.py`, `data/*.json`, `data/offres_unifiees.csv`, `data/rapport_collecte.json` | **16 tests OK (0,10 s)** |
 | **Lot 5** | Fraîcheur 2026 + `--filtrer` + `--format-commun` + `--html` + `--cv` + `--lettre` | ✅ Fait | `assistant_et_interface.py`, `data/portail_ti_jobtailor.html`, `data/offres_format_commun.json` | **21 tests OK (0,20 s)** |
-| **Lot 6** | `--nouveautes`, `historique-collectes.csv`, fusion `doublons`, validation `JobOffer` (18 champs), `--nettoyer-cache`, Vue Web & découpage modulaire | ✅ Fait | `modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `vue_web.py`, `FONCTIONNEMENT.md` | **28 tests OK (0,90 s)** |
+| **Lot 6** | `--nouveautes`, `historique-collectes.csv`, fusion `doublons`, validation `JobOffer` (18 champs), `--nettoyer-cache`, Vue Web & découpage modulaire | ✅ Fait | `modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `vue_web.py` | **28 tests OK (0,90 s)** |

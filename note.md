@@ -2,7 +2,7 @@
 
 **Auteur :** Mamadou  
 **Date :** 18 novembre 2026  
-**Code, données et tests :** [`FONCTIONNEMENT.md`](FONCTIONNEMENT.md) · [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py) · [`modele.py`](modele.py) · [`cache_http.py`](cache_http.py) · [`enrichissement.py`](enrichissement.py) · [`collecteurs/`](collecteurs/__init__.py) · [`pipeline.py`](pipeline.py) · [`assistant_et_interface.py`](assistant_et_interface.py) · [`vue_web.py`](vue_web.py) · [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) · [`README.md`](README.md) · [`plan.md`](plan.md) · [`data/`](data/)
+**Code, données et tests :** [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py) · [`modele.py`](modele.py) · [`cache_http.py`](cache_http.py) · [`enrichissement.py`](enrichissement.py) · [`collecteurs/`](collecteurs/__init__.py) · [`pipeline.py`](pipeline.py) · [`assistant_et_interface.py`](assistant_et_interface.py) · [`vue_web.py`](vue_web.py) · [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) · [`README.md`](README.md) · [`plan.md`](plan.md) · [`data/`](data/)
 
 ---
 
@@ -19,41 +19,40 @@ Notre collecteur ([`poc_guichet_cnp_v2.py --collecte-complete`](poc_guichet_cnp_
 | **5** | **Remotive** | [`data/offres_remotive.json`](data/offres_remotive.json) | **5** | **5 / 5 (100 %)** | **5 / 5 (100 %)** | 40 |
 
 - **Jeu global unifié :** [`data/offres_unifiees.json`](data/offres_unifiees.json) et [`data/offres_unifiees.csv`](data/offres_unifiees.csv) (`utf-8-sig`, séparateur `;`) rassemblent **385 offres TI 2026 réelles uniques** (**100 % collectées par notre système**, **385 / 385 avec description complète et compétences clés**, après fusion sans perte de 15 doublons intra-source et 3 doublons inter-sources avec champ `doublons` et suivi `nouvelle` + `data/historique-collectes.csv`).
-- **Format commun de la classe (`JobOffer` — 18 champs) :** [`data/offres_format_commun.json`](data/offres_format_commun.json) exporte les 385 offres dans le schéma pivot de 18 champs adopté par Grégory (`equipe/gregory/livrable3/models.py`), validé automatiquement par `--verifier`.
+- **Format commun (`JobOffer` — 18 champs) :** [`data/offres_format_commun.json`](data/offres_format_commun.json) exporte les 385 offres dans le schéma pivot normalisé à 18 champs, validé automatiquement par `--verifier`.
 - **Vue Web interactive (`--web` / [`vue_web.py`](vue_web.py)) & Portail autonome (`--html`) :** [`vue_web.py`](vue_web.py) démarre un serveur local Python stdlib pour tout tester dans le navigateur (`--verifier`, tests unitaires, filtres, nouveautés/disparues, matching CV/ATS, audit lettre, consolidation, nettoyage du cache, purge et collecte), en complément du fichier autonome [`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) (385 offres).
 - **Rapport statistique :** [`data/rapport_collecte.json`](data/rapport_collecte.json) détaille la répartition par code CNP, sous-domaine TI, région administrative du Québec, niveau de séniorité et top 30 des technologies.
 
 ---
 
-## 2. Contributions de la classe et ADN `JobTailor_V3` intégrés
+## 2. Architecture fonctionnelle (`JobTailor`)
 
-| Source d'inspiration | Brique méthodologique | Bonification dans notre système autonome |
-| --- | --- | --- |
-| **`JobTailor_V3` (Mamadou)** | `domaine_ti`, `normalize_job_url`, `content_hash` SHA-256, `missions_cles`, matching ATS CV & méthode *Vous / Moi / Nous* | Étendu aux 6 sous-domaines TI, 48 technologies/outils TI, `score_pertinence_dec` (`0-100`), `--cv` et `--lettre` |
-| **Kandet** (`03-.../`) | 14 codes CNP 2021 TI, preuve sur `fsrc=16`, 17 régions QC, `--cv`/`.docx`, `--lettre` et `format-commun/` | Classification CNP sur **5 sources** (`classify_cnp_2021`) + assistant CV/lettre multi-format + portail Web unifié |
-| **Hugo** (`02-.../` & `03..07-*`) | Cascade RDFa/DOM sur les fiches Guichet-Emplois et regex sans faux positifs | Cascade à 3 niveaux garantissant **194 / 194 descriptions non vides** sur Guichet-Emplois |
-| **Elvira** (`03-.../`) | Extraction JSON-LD sur Jobboom TI (`_i10lfr`), `is_recent_and_valid_offer` et `visualiseur.html` | Purge des 16 offres Jobboom pré-2026 (`2023`/`2025`) et portail Web interactif XSS-safe (`textContent`) |
-| **Grégory** (`livrable3/` & `bilan/`) | Architecture `data/offres_*.json`, modèle pivot `JobOffer` (17 champs), déduplication et CSV Excel | Collecte 100 % autonome sur **5 sources** (`--collecte-complete`) + export `--format-commun` |
+| Brique | Rôle dans le système autonome |
+| --- | --- |
+| **Classification CNP 2021 TI & Enrichissement** | `classify_cnp_2021` (14 codes TI sur 5 sources), `domaine_ti` (6 sous-domaines), 48 technologies/outils TI, 17 régions QC, `score_pertinence_dec` (`0-100`) |
+| **Extraction multi-niveaux & Fraîcheur 2026** | Cascade RDFa/DOM/JSON-LD garantissant **100 % de descriptions non vides**, `normalize_job_url`, `content_hash` SHA-256 et `is_recent_and_valid_offer` |
+| **Assistant Candidature & Format Commun** | Matching CV (`.txt`, `.md`, `.docx`, `.json`) par Score ATS (`/100`), audit lettre *Vous / Moi / Nous* (`--lettre`), export `--format-commun` (18 champs `JobOffer`) |
+| **Vue Web & Portail autonome** | Serveur local Python stdlib (`vue_web.py` / `--web`) + portail HTML autonome XSS-safe (`data/portail_ti_jobtailor.html`) |
 
 ---
 
 ## 3. Commandes de vérification
 
 ```powershell
-pip install -r .\equipe\mamadou\03-amelioration-preuve-de-concept\requirements.txt
+pip install -r requirements.txt
 
 # 1. Exécuter les 28 tests unitaires 100 % hors ligne (0,90 s)
-python -m unittest discover -s .\equipe\mamadou\03-amelioration-preuve-de-concept -p "test_*.py" -v
+python -m unittest discover -s . -p "test_*.py" -v
 
 # 2. Exécuter la collecte autonome complète par notre système sur les 5 plateformes (avec cache disque 24 h)
-python .\equipe\mamadou\03-amelioration-preuve-de-concept\poc_guichet_cnp_v2.py --collecte-complete
+python poc_guichet_cnp_v2.py --collecte-complete
 
-# 3. Consolider hors ligne + générer le Portail Web HTML + exporter au Format Commun de la classe
-python .\equipe\mamadou\03-amelioration-preuve-de-concept\poc_guichet_cnp_v2.py --consolider-data --html --format-commun
+# 3. Consolider hors ligne + générer le Portail Web HTML + exporter au Format Commun
+python poc_guichet_cnp_v2.py --consolider-data --html --format-commun
 
 # 4. Tester le filtrage hors ligne, l'appariement CV (--cv) et l'audit de lettre (--lettre)
-python .\equipe\mamadou\03-amelioration-preuve-de-concept\poc_guichet_cnp_v2.py --filtrer --region Capitale-Nationale --techno Python
-python .\equipe\mamadou\03-amelioration-preuve-de-concept\poc_guichet_cnp_v2.py --cv cv_etudiant_dec_exemple.txt --lettre lettre_motivation_exemple.txt --top 5
+python poc_guichet_cnp_v2.py --filtrer --region Capitale-Nationale --techno Python
+python poc_guichet_cnp_v2.py --cv cv_etudiant_dec_exemple.txt --lettre lettre_motivation_exemple.txt --top 5
 ```
 
 ---
