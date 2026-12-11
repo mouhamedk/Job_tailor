@@ -1,0 +1,157 @@
+{
+  "date_generation": "2026-12-11T18:59:33.085221+00:00",
+  "auteur": "Mamadou (Livrable 3 - Lot 4 final)",
+  "total_offres_unifiees_ti": 385,
+  "deduplication": {
+    "total_entree": 388,
+    "doublons_intra_fusionnes": 0,
+    "doublons_inter_fusionnes": 3,
+    "total_unifie": 385
+  },
+  "doublons_exemples": [
+    "ji-17739492 (aussi publié sur : jb-3727362)",
+    "jb-3711730 (aussi publié sur : ji-17654562)",
+    "jb-3701613 (aussi publié sur : ji-17568534)"
+  ],
+  "collecte_par_source": {
+    "guichet-emplois": {
+      "brutes_lues": 225,
+      "retenues_ti_cnp": 225,
+      "rejetees_hors_ti": 0,
+      "rejetees_pre_2026": 0
+    },
+    "jobboom": {
+      "brutes_lues": 85,
+      "retenues_ti_cnp": 85,
+      "rejetees_hors_ti": 0,
+      "rejetees_pre_2026": 0
+    },
+    "talent-canada": {
+      "brutes_lues": 37,
+      "retenues_ti_cnp": 37,
+      "rejetees_hors_ti": 0,
+      "rejetees_pre_2026": 0
+    },
+    "jobillico": {
+      "brutes_lues": 36,
+      "retenues_ti_cnp": 36,
+      "rejetees_hors_ti": 0,
+      "rejetees_pre_2026": 0
+    },
+    "remotive": {
+      "brutes_lues": 5,
+      "retenues_ti_cnp": 5,
+      "rejetees_hors_ti": 0,
+      "rejetees_pre_2026": 0
+    }
+  },
+  "repartition_sources_unifiees": {
+    "guichet-emplois": 225,
+    "jobboom": 84,
+    "talent-canada": 37,
+    "jobillico": 34,
+    "remotive": 5
+  },
+  "repartition_codes_cnp_2021": {
+    "21222 - Spécialistes en informatique": 168,
+    "21232 - Développeurs et programmeurs de logiciels": 45,
+    "21231 - Ingénieurs et concepteurs en logiciel": 38,
+    "21211 - Spécialistes des données": 38,
+    "22221 - Agents de soutien aux utilisateurs": 27,
+    "22220 - Techniciens de réseaux informatiques": 18,
+    "21220 - Spécialistes en cybersécurité": 14,
+    "21221 - Spécialistes des systèmes d'affaires": 11,
+    "20012 - Gestionnaires des systèmes informatiques": 10,
+    "21234 - Développeurs et programmeurs Web": 6,
+    "21223 - Analystes de bases de données et administrateurs de données": 4,
+    "21233 - Concepteurs Web": 4,
+    "22222 - Évaluateurs de systèmes informatiques": 2
+  },
+  "repartition_domaines_ti": {
+    "tech_backend": 227,
+    "tech_support": 54,
+    "data_ia": 47,
+    "devops_cloud": 38,
+    "cybersecurite": 14,
+    "tech_frontend": 5
+  },
+  "repartition_regions_administratives_qc": {
+    "Montréal": 95,
+    "Montérégie": 60,
+    "Capitale-Nationale": 53,
+    "Laurentides": 32,
+    "Chaudière-Appalaches": 26,
+    "Lanaudière": 23,
+    "Estrie": 23,
+    "Hors QC / Télétravail": 19,
+    "Outaouais": 10,
+    "Centre-du-Québec": 10,
+    "Mauricie": 7,
+    "Saguenay--Lac-Saint-Jean": 7,
+    "Nord-du-Québec": 5,
+    "Laval": 4,
+    "Gaspésie--Îles-de-la-Madeleine": 4,
+    "Abitibi-Témiscamingue": 3,
+    "Bas-Saint-Laurent": 3,
+    "Côte-Nord": 1
+  },
+  "repartition_niveaux_seniorite": {
+    "Intermédiaire": 284,
+    "Senior": 78,
+    "Junior / DEC": 21,
+    "Étudiant / Stage": 2
+  },
+  "repartition_statuts_stage": {
+    "not_indicated": 383,
+    "confirmed_stage": 2
+  },
+  "repartition_modalites": {
+    "Sur place": 238,
+    "Non spécifié": 62,
+    "Hybride": 45,
+    "Télétravail": 40
+  },
+  "top_technologies_ti": {
+    "SQL": 266,
+    "Windows Server": 236,
+    "IA / Machine Learning": 61,
+    "Git": 54,
+    "Microsoft 365 / SharePoint": 54,
+    "Azure": 42,
+    "AWS": 41,
+    "Soutien TI / Helpdesk": 37,
+    "CI/CD": 33,
+    "Power BI / Tableau": 33,
+    "Réseaux (TCP/IP, VLAN, VPN)": 33,
+    "Python": 32,
+    "GCP": 31,
+    "Cybersécurité (SIEM / SOC)": 31,
+    "Agile / Scrum": 24,
+    "SQL Server / Oracle": 23,
+    "ServiceNow / Jira / ITIL": 23,
+    "PowerShell / Bash": 22,
+    "SAP / ERP": 21,
+    "Linux": 21,
+    "Docker": 19,
+    "C#": 17,
+    "Terraform / Ansible": 17,
+    "JavaScript": 16,
+    "VMware": 16,
+    "Kubernetes": 16,
+    ".NET": 16,
+    "HTML/CSS": 11,
+    "API REST / GraphQL": 11,
+    "Java": 10
+  },
+  "score_pertinence_dec_moyen": 61.5,
+  "offres_avec_coordonnees_gps": 37,
+  "offres_avec_salaire_chiffre": 242,
+  "offres_avec_description_complete": 385,
+  "changements_depuis_precedente": {
+    "total_precedent": 385,
+    "nb_nouvelles": 0,
+    "nb_gardees": 385,
+    "nb_disparues": 0,
+    "disparues": []
+  }
+}

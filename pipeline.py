@@ -1,0 +1,1218 @@
+"""
+pipeline.py — Déduplication, fusion sans perte, historique, exports et vérification.
+
+Ce module orchestre le cœur du flux de données :
+1. Collecte des 5 sources (`collect_all_sources` / `run_autonomous_full_collection`) ou lecture
+   hors ligne des 5 fichiers par source (`consolidate_data_directory`).
+2. Déduplication intra-source et inter-sources (`unify_and_deduplicate_offers`, `merge_two_offers`)
+   en conservant l'offre la plus complète, `url_partenaire` et la liste `doublons`.
+3. Comparaison avec la collecte précédente par clé `(source, source_id)` pour marquer
+   `nouvelle: bool`, lister les offres disparues et journaliser `data/historique-collectes.csv`.
+4. Exports JSON, CSV Excel (`utf-8-sig`, `;`), rapport statistique (`rapport_collecte.json`),
+   purge (`purge_generated_outputs`) et contrôle qualité automatique (`verify_generated_dataset`).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+import csv
+from dataclasses import asdict
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import shutil
+from typing import Any, Optional
+from urllib.parse import quote, quote_plus
+
+import requests
+
+from cache_http import check_robots_permission, from_cache_check, get_cached_or_fetch
+from collecteurs import (
+    build_cnp_search_url,
+    collect_guichet_paginated_offers,
+    collect_jobboom_paginated_urls,
+    fetch_remotive_canada_offers,
+    is_recent_and_valid_offer,
+    parse_job_detail_html,
+    parse_jobboom_listing_html,
+    parse_jobillico_listing_html,
+    parse_json_ld_job_posting,
+    parse_remotive_job_item,
+    parse_talent_job_detail_html,
+    parse_talent_search_json_ld,
+    split_recent_offers,
+)
+from enrichissement import (
+    CNP_2021_TI_DICT,
+    _normalize_for_match,
+    classify_cnp_2021,
+    enrich_offer_metadata,
+    normalize_job_url,
+    parse_iso_date,
+)
+from modele import CACHE_DIR, DATA_DIR, DEFAULT_CRAWL_DELAY, GUICHET_BASE_URL, USER_AGENT, JobBankOffer
+
+STAGE_PRIORITY: dict[str, int] = {
+    "confirmed_stage": 2,
+    "possible_stage": 1,
+    "not_indicated": 0,
+}
+
+LEGAL_SUFFIXES_RE = re.compile(
+    r"\b(?:inc|ltee|ltd|corp|corporation|llc|gmbh|co|cie|solutions|technologies|groupe|group|canada|quebec|qc)\b",
+    re.I,
+)
+
+HISTORY_COLUMNS: list[str] = [
+    "date",
+    "total",
+    "nouvelles",
+    "disparues",
+    "guichet-emplois",
+    "jobboom",
+    "talent-canada",
+    "jobillico",
+    "remotive",
+]
+
+
+# ==============================================================================
+# 1. Déduplication & Fusion intelligente sans perte
+# ==============================================================================
+def _normalize_company_for_dedup(company: Optional[str]) -> str:
+    norm = _normalize_for_match(company)
+    if not norm:
+        return ""
+    norm = LEGAL_SUFFIXES_RE.sub(" ", norm)
+    return re.sub(r"\s+", " ", norm).strip()
+
+
+def _normalize_title_for_dedup(offer: JobBankOffer) -> str:
+    raw_t = offer.titre_employeur or offer.titre or ""
+    norm = _normalize_for_match(raw_t)
+    norm = re.sub(r"\b(?:p?\d{4,}\s+\d{2,}|\d{5,})\b", " ", norm)
+    norm = re.sub(r"\b(?:developpeur\s+developpeuse|developpeuse\s+developpeur)\b", "developpeur", norm)
+    norm = re.sub(r"\b(?:programmeur\s+programmeuse|programmeuse\s+programmeur)\b", "programmeur", norm)
+    norm = re.sub(r"\b(?:administrateur\s+administratrice|administratrice\s+administrateur)\b", "administrateur", norm)
+    norm = re.sub(r"\b(?:technicien\s+technicienne|technicienne\s+technicien)\b", "technicien", norm)
+    norm = re.sub(r"\b(?:ingenieur\s+ingenieure|ingenieure\s+ingenieur)\b", "ingenieur", norm)
+    norm = re.sub(
+        r"\b(?:analyste\s+fonctionnel\s+analyste\s+fonctionnelle|analyste\s+fonctionnelle\s+analyste\s+fonctionnel)\b",
+        "analyste fonctionnel",
+        norm,
+    )
+    norm = re.sub(r"\b(?:programmeur\s+analyste|analyste\s+programmeur|analyste\s+programmeuse)\b", "analyste programmeur", norm)
+    norm = re.sub(r"\breseaux\b", "reseau", norm)
+    norm = re.sub(r"\b(?:h\s*f|f\s*h|m\s*f|permanent|temporaire|temps\s+plein)\b", " ", norm)
+    return re.sub(r"\s+", " ", norm).strip()
+
+
+def _normalize_city_for_dedup(offer: JobBankOffer) -> str:
+    if offer.ville:
+        return _normalize_for_match(offer.ville)
+    loc_norm = _normalize_for_match(offer.lieu)
+    if any(k in loc_norm for k in ("teletravail", "remote", "worldwide", "anywhere")):
+        return "teletravail"
+    return loc_norm
+
+
+def is_intra_source_duplicate(a: JobBankOffer, b: JobBankOffer) -> bool:
+    """Vérifie si deux offres proviennent de la même source avec le même identifiant ou URL propre."""
+    if a.source.strip().lower() != b.source.strip().lower():
+        return False
+    if a.id and b.id and a.id.strip().lower() == b.id.strip().lower():
+        return True
+    if a.source_id and b.source_id and a.source_id.strip().lower() == b.source_id.strip().lower():
+        return True
+    url_a = normalize_job_url(a.url)
+    url_b = normalize_job_url(b.url)
+    return bool(url_a and url_b and url_a == url_b)
+
+
+def is_cross_source_duplicate(a: JobBankOffer, b: JobBankOffer) -> bool:
+    """
+    Détermine si deux offres provenant de diffuseurs distincts (sources ou partenaires distincts)
+    décrivent le même poste. Deux annonces d'un même site avec numéros différents donnent `False`.
+    """
+    pub_a = (a.source.strip().lower(), (a.source_partenaire or "").strip().lower())
+    pub_b = (b.source.strip().lower(), (b.source_partenaire or "").strip().lower())
+    if pub_a == pub_b:
+        return False
+
+    if a.url_partenaire and normalize_job_url(a.url_partenaire) == normalize_job_url(b.url):
+        return True
+    if b.url_partenaire and normalize_job_url(b.url_partenaire) == normalize_job_url(a.url):
+        return True
+    if a.description and b.source_id and len(b.source_id) >= 6 and f"#{b.source_id}" in a.description:
+        return True
+    if b.description and a.source_id and len(a.source_id) >= 6 and f"#{a.source_id}" in b.description:
+        return True
+
+    comp_a = _normalize_company_for_dedup(a.entreprise)
+    comp_b = _normalize_company_for_dedup(b.entreprise)
+    if not comp_a or not comp_b or comp_a in ("non specifie", "confidentiel") or comp_a != comp_b:
+        return False
+
+    title_a = _normalize_title_for_dedup(a)
+    title_b = _normalize_title_for_dedup(b)
+    if len(title_a) < 4 or len(title_b) < 4 or title_a != title_b:
+        return False
+
+    city_a = _normalize_city_for_dedup(a)
+    city_b = _normalize_city_for_dedup(b)
+    if not city_a or not city_b:
+        return True
+    return city_a == city_b or city_a in city_b or city_b in city_a or "teletravail" in (city_a, city_b)
+
+
+def _count_filled_fields(offer: JobBankOffer) -> int:
+    """Compte les champs métier renseignés pour choisir l'offre la plus complète lors d'une fusion."""
+    ignored = {"doublons", "nouvelle", "date_extraction", "http_status", "score_pertinence_dec", "content_hash"}
+    count = 0
+    for f_name in JobBankOffer.__dataclass_fields__:
+        if f_name in ignored:
+            continue
+        val = getattr(offer, f_name)
+        if val not in (None, "", [], "Non spécifié"):
+            count += 1
+    return count
+
+
+def merge_two_offers(base: JobBankOffer, other: JobBankOffer) -> JobBankOffer:
+    """
+    Fusionne deux offres redondantes en gardant l'offre la plus complète (`base` gagne à égalité)
+    et en ne comblant que les champs vides, tout en conservant `url_partenaire` et `doublons`.
+    """
+    primary, secondary = (base, other) if _count_filled_fields(base) >= _count_filled_fields(other) else (other, base)
+
+    desc_primary = primary.description or ""
+    desc_secondary = secondary.description or ""
+    best_desc = desc_primary if len(desc_primary) >= len(desc_secondary) else desc_secondary
+
+    merged_skills = sorted(list({*(primary.competences_cles or []), *(secondary.competences_cles or [])}))
+
+    missions_seen: set[str] = set()
+    merged_missions: list[str] = []
+    for m in (primary.missions_cles or []) + (secondary.missions_cles or []):
+        k = _normalize_for_match(m)
+        if k and k not in missions_seen:
+            missions_seen.add(k)
+            merged_missions.append(m)
+
+    st_primary = STAGE_PRIORITY.get(primary.statut_stage, 0)
+    st_secondary = STAGE_PRIORITY.get(secondary.statut_stage, 0)
+    best_stage_status = secondary.statut_stage if st_secondary > st_primary else primary.statut_stage
+    best_est_stage = (best_stage_status != "not_indicated") or primary.est_stage or secondary.est_stage
+
+    merged_doublons: list[str] = []
+    for ident in [*(primary.doublons or []), secondary.id, *(secondary.doublons or [])]:
+        if ident and ident != primary.id and ident not in merged_doublons:
+            merged_doublons.append(ident)
+
+    merged = JobBankOffer(
+        id=primary.id,
+        source_id=primary.source_id,
+        url=primary.url,
+        titre=primary.titre or secondary.titre,
+        titre_employeur=primary.titre_employeur or secondary.titre_employeur,
+        code_cnp=primary.code_cnp or secondary.code_cnp,
+        cnp_title=primary.cnp_title or secondary.cnp_title,
+        domaine_ti=primary.domaine_ti or secondary.domaine_ti,
+        entreprise=primary.entreprise if primary.entreprise not in (None, "", "Non spécifié") else secondary.entreprise,
+        lieu=primary.lieu if primary.lieu not in (None, "", "Non spécifié") else secondary.lieu,
+        ville=primary.ville or secondary.ville,
+        region_administrative=primary.region_administrative or secondary.region_administrative,
+        code_postal=primary.code_postal or secondary.code_postal,
+        province=primary.province or secondary.province or "QC",
+        pays=primary.pays or secondary.pays or "Canada",
+        source=primary.source,
+        source_partenaire=primary.source_partenaire or (secondary.source if secondary.source != primary.source else secondary.source_partenaire),
+        url_partenaire=primary.url_partenaire or (secondary.url if secondary.source != primary.source else secondary.url_partenaire),
+        date_publication=min(primary.date_publication, secondary.date_publication)
+        if (primary.date_publication and secondary.date_publication)
+        else (primary.date_publication or secondary.date_publication),
+        date_fin=primary.date_fin or secondary.date_fin,
+        type_poste="Stage" if best_est_stage and primary.type_poste != "Stage" else (primary.type_poste or secondary.type_poste),
+        modalite=primary.modalite or secondary.modalite,
+        niveau_etudes=primary.niveau_etudes or secondary.niveau_etudes,
+        experience_requise=primary.experience_requise or secondary.experience_requise,
+        niveau_seniorite=primary.niveau_seniorite or secondary.niveau_seniorite,
+        salaire=primary.salaire or secondary.salaire,
+        salaire_min=primary.salaire_min if primary.salaire_min is not None else secondary.salaire_min,
+        salaire_max=primary.salaire_max if primary.salaire_max is not None else secondary.salaire_max,
+        unite_salaire=primary.unite_salaire or secondary.unite_salaire,
+        est_stage=best_est_stage,
+        statut_stage=best_stage_status,
+        competences_cles=merged_skills,
+        missions_cles=merged_missions[:6],
+        latitude=primary.latitude if primary.latitude is not None else secondary.latitude,
+        longitude=primary.longitude if primary.longitude is not None else secondary.longitude,
+        http_status=primary.http_status or 200,
+        description=best_desc or None,
+        doublons=merged_doublons,
+        nouvelle=primary.nouvelle or secondary.nouvelle,
+        date_extraction=primary.date_extraction,
+    )
+    return enrich_offer_metadata(merged)
+
+
+def unify_and_deduplicate_offers(
+    offers: list[JobBankOffer],
+) -> tuple[list[JobBankOffer], dict[str, int]]:
+    """Exécute la déduplication intra-source et inter-sources avec fusion intelligente sans perte."""
+    unified: list[JobBankOffer] = []
+    intra_merged = 0
+    cross_merged = 0
+
+    for off in offers:
+        intra_idx = next((i for i, ex in enumerate(unified) if is_intra_source_duplicate(ex, off)), -1)
+        if intra_idx >= 0:
+            unified[intra_idx] = merge_two_offers(unified[intra_idx], off)
+            intra_merged += 1
+            continue
+
+        cross_idx = next((i for i, ex in enumerate(unified) if is_cross_source_duplicate(ex, off)), -1)
+        if cross_idx >= 0:
+            unified[cross_idx] = merge_two_offers(unified[cross_idx], off)
+            cross_merged += 1
+            continue
+
+        unified.append(off)
+
+    stats = {
+        "total_entree": len(offers),
+        "doublons_intra_fusionnes": intra_merged,
+        "doublons_inter_fusionnes": cross_merged,
+        "total_unifie": len(unified),
+    }
+    return unified, stats
+
+
+# ==============================================================================
+# 2. Exports CSV, Rapport & Suivi des nouveautés / historique
+# ==============================================================================
+def export_offers_to_csv(
+    offers: list[JobBankOffer],
+    output_path: Path,
+    delimiter: str = ";",
+    encoding: str = "utf-8-sig",
+) -> Path:
+    """Exporte les offres unifiées au format CSV compatible Microsoft Excel Windows (`utf-8-sig`, `;`)."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "id", "source", "source_partenaire", "code_cnp", "cnp_title", "domaine_ti",
+        "titre", "titre_employeur", "entreprise", "ville", "region_administrative", "code_postal",
+        "lieu", "province", "pays", "latitude", "longitude", "date_publication", "date_fin",
+        "type_poste", "modalite", "niveau_etudes", "experience_requise", "niveau_seniorite",
+        "salaire", "salaire_min", "salaire_max", "unite_salaire", "est_stage", "statut_stage",
+        "score_pertinence_dec", "competences_cles", "missions_cles", "url", "url_partenaire",
+        "doublons", "nouvelle", "http_status", "content_hash", "date_extraction", "description",
+    ]
+
+    with output_path.open("w", newline="", encoding=encoding) as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=delimiter, quoting=csv.QUOTE_MINIMAL)
+        writer.writeheader()
+        for off in offers:
+            desc_one_line = re.sub(r"[\r\n\t]+", " ", off.description or "").strip()
+            writer.writerow(
+                {
+                    "id": off.id,
+                    "source": off.source,
+                    "source_partenaire": off.source_partenaire or "",
+                    "code_cnp": off.code_cnp or "",
+                    "cnp_title": off.cnp_title or "",
+                    "domaine_ti": off.domaine_ti or "",
+                    "titre": off.titre or "",
+                    "titre_employeur": off.titre_employeur or "",
+                    "entreprise": off.entreprise or "",
+                    "ville": off.ville or "",
+                    "region_administrative": off.region_administrative or "",
+                    "code_postal": off.code_postal or "",
+                    "lieu": off.lieu or "",
+                    "province": off.province or "QC",
+                    "pays": off.pays or "Canada",
+                    "latitude": off.latitude if off.latitude is not None else "",
+                    "longitude": off.longitude if off.longitude is not None else "",
+                    "date_publication": off.date_publication or "",
+                    "date_fin": off.date_fin or "",
+                    "type_poste": off.type_poste or "",
+                    "modalite": off.modalite or "",
+                    "niveau_etudes": off.niveau_etudes or "",
+                    "experience_requise": off.experience_requise or "",
+                    "niveau_seniorite": off.niveau_seniorite or "",
+                    "salaire": off.salaire or "",
+                    "salaire_min": off.salaire_min if off.salaire_min is not None else "",
+                    "salaire_max": off.salaire_max if off.salaire_max is not None else "",
+                    "unite_salaire": off.unite_salaire or "",
+                    "est_stage": "True" if off.est_stage else "False",
+                    "statut_stage": off.statut_stage,
+                    "score_pertinence_dec": off.score_pertinence_dec,
+                    "competences_cles": ", ".join(off.competences_cles or []),
+                    "missions_cles": " | ".join(off.missions_cles or []),
+                    "url": off.url,
+                    "url_partenaire": off.url_partenaire or "",
+                    "doublons": ", ".join(off.doublons or []),
+                    "nouvelle": "True" if off.nouvelle else "False",
+                    "http_status": off.http_status,
+                    "content_hash": off.content_hash or "",
+                    "date_extraction": off.date_extraction,
+                    "description": desc_one_line,
+                }
+            )
+
+    return output_path
+
+
+def build_collection_report(
+    per_source_counts: dict[str, dict[str, int]],
+    dedup_stats: dict[str, int],
+    unified_offers: list[JobBankOffer],
+) -> dict[str, Any]:
+    """Construit le rapport statistique complet `data/rapport_collecte.json`."""
+    by_source = Counter(o.source for o in unified_offers)
+    by_cnp = Counter(f"{o.code_cnp} - {CNP_2021_TI_DICT.get(o.code_cnp or '', o.cnp_title or '')}" for o in unified_offers if o.code_cnp)
+    by_domain = Counter(o.domaine_ti or "non_specifie" for o in unified_offers)
+    by_region = Counter(o.region_administrative or "Hors QC / Télétravail" for o in unified_offers)
+    by_seniority = Counter(o.niveau_seniorite or "Intermédiaire" for o in unified_offers)
+    by_stage = Counter(o.statut_stage for o in unified_offers)
+    by_modalite = Counter(o.modalite or "Non spécifié" for o in unified_offers)
+
+    tech_counter: Counter[str] = Counter()
+    for o in unified_offers:
+        for sk in o.competences_cles or []:
+            tech_counter[sk] += 1
+
+    scores = [o.score_pertinence_dec for o in unified_offers]
+    avg_dec_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+
+    merged_examples = [
+        f"{o.id} (aussi publié sur : {', '.join(o.doublons)})"
+        for o in unified_offers
+        if o.doublons
+    ][:10]
+
+    return {
+        "date_generation": datetime.now(timezone.utc).isoformat(),
+        "auteur": "Mamadou (Livrable 3 - Lot 4 final)",
+        "total_offres_unifiees_ti": len(unified_offers),
+        "deduplication": dedup_stats,
+        "doublons_exemples": merged_examples,
+        "collecte_par_source": per_source_counts,
+        "repartition_sources_unifiees": dict(by_source.most_common()),
+        "repartition_codes_cnp_2021": dict(by_cnp.most_common()),
+        "repartition_domaines_ti": dict(by_domain.most_common()),
+        "repartition_regions_administratives_qc": dict(by_region.most_common()),
+        "repartition_niveaux_seniorite": dict(by_seniority.most_common()),
+        "repartition_statuts_stage": dict(by_stage.most_common()),
+        "repartition_modalites": dict(by_modalite.most_common()),
+        "top_technologies_ti": dict(tech_counter.most_common(30)),
+        "score_pertinence_dec_moyen": avg_dec_score,
+        "offres_avec_coordonnees_gps": sum(1 for o in unified_offers if o.latitude is not None and o.longitude is not None),
+        "offres_avec_salaire_chiffre": sum(1 for o in unified_offers if o.salaire_min is not None),
+        "offres_avec_description_complete": sum(1 for o in unified_offers if o.description),
+    }
+
+
+def load_previous_unified_offers(data_dir: Path = DATA_DIR) -> Optional[list[dict[str, Any]]]:
+    """Charge `data/offres_unifiees.json` avant son remplacement, ou `None` s'il n'existe pas."""
+    unified_path = data_dir / "offres_unifiees.json"
+    if not unified_path.is_file():
+        return None
+    try:
+        data = json.loads(unified_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else None
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def compare_with_previous_offers(
+    previous: Optional[list[dict[str, Any]]],
+    current: list[JobBankOffer],
+) -> Optional[dict[str, Any]]:
+    """
+    Compare la nouvelle collecte à l'ancienne par clé `(source, source_id)`.
+    Marque `offer.nouvelle = True/False` et retourne le bilan des nouvelles et disparues.
+    """
+    if previous is None:
+        for off in current:
+            off.nouvelle = False
+        return None
+
+    prev_keys: set[tuple[str, str]] = {
+        (str(item.get("source", "")), str(item.get("source_id", "")))
+        for item in previous
+        if isinstance(item, dict)
+    }
+    current_keys: set[tuple[str, str]] = set()
+    new_count = 0
+    for off in current:
+        key = (str(off.source), str(off.source_id))
+        current_keys.add(key)
+        off.nouvelle = key not in prev_keys
+        if off.nouvelle:
+            new_count += 1
+
+    disparues: list[dict[str, str]] = []
+    for prev in previous:
+        if not isinstance(prev, dict):
+            continue
+        pkey = (str(prev.get("source", "")), str(prev.get("source_id", "")))
+        if pkey not in current_keys:
+            disparues.append(
+                {
+                    "id": str(prev.get("id") or ""),
+                    "source": str(prev.get("source") or ""),
+                    "source_id": str(prev.get("source_id") or ""),
+                    "titre": str(prev.get("titre_employeur") or prev.get("titre") or "Sans titre"),
+                    "entreprise": str(prev.get("entreprise") or "Non spécifié"),
+                    "url": str(prev.get("url") or ""),
+                }
+            )
+
+    return {
+        "total_precedent": len(previous),
+        "nb_nouvelles": new_count,
+        "nb_gardees": len(current) - new_count,
+        "nb_disparues": len(disparues),
+        "disparues": disparues,
+    }
+
+
+def append_collection_history(
+    history_path: Path,
+    total: int,
+    changes: Optional[dict[str, Any]],
+    by_source: dict[str, int],
+    when: Optional[datetime] = None,
+) -> Path:
+    """Ajoute une ligne par collecte dans `data/historique-collectes.csv` (utf-8-sig, `;`)."""
+    when = when or datetime.now()
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    new_file = not history_path.exists() or history_path.stat().st_size == 0
+    with history_path.open("a", encoding="utf-8-sig" if new_file else "utf-8", newline="") as f:
+        writer = csv.writer(f, delimiter=";")
+        if new_file:
+            writer.writerow(HISTORY_COLUMNS)
+        writer.writerow(
+            [
+                when.strftime("%Y-%m-%d %H:%M"),
+                total,
+                "" if changes is None else changes["nb_nouvelles"],
+                "" if changes is None else changes["nb_disparues"],
+                by_source.get("guichet-emplois", 0),
+                by_source.get("jobboom", 0),
+                by_source.get("talent-canada", 0),
+                by_source.get("jobillico", 0),
+                by_source.get("remotive", 0),
+            ]
+        )
+    return history_path
+
+
+def save_unified_outputs(
+    data_dir: Path,
+    unified: list[JobBankOffer],
+    per_source_counts: dict[str, dict[str, int]],
+    dedup_stats: dict[str, int],
+) -> dict[str, Any]:
+    """
+    Compare avec l'ancien `offres_unifiees.json`, écrit `offres_unifiees.json`, `.csv`,
+    `rapport_collecte.json` et ajoute une ligne dans `historique-collectes.csv`.
+    """
+    data_dir.mkdir(parents=True, exist_ok=True)
+    previous = load_previous_unified_offers(data_dir)
+    changes = compare_with_previous_offers(previous, unified)
+
+    (data_dir / "offres_unifiees.json").write_text(
+        json.dumps([asdict(o) for o in unified], indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    export_offers_to_csv(unified, data_dir / "offres_unifiees.csv")
+    report = build_collection_report(per_source_counts, dedup_stats, unified)
+    if changes is not None:
+        report["changements_depuis_precedente"] = changes
+    (data_dir / "rapport_collecte.json").write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    by_source = Counter(o.source for o in unified)
+    append_collection_history(data_dir / "historique-collectes.csv", len(unified), changes, dict(by_source))
+    return report
+
+
+def format_changes_report(data_dir: Path = DATA_DIR, limit: int = 30) -> str:
+    """Formate le rapport terminal des offres nouvelles et disparues depuis la collecte précédente."""
+    unified_path = data_dir / "offres_unifiees.json"
+    if not unified_path.is_file():
+        return "Aucune collecte trouvée (data/offres_unifiees.json absent)."
+
+    unified = json.loads(unified_path.read_text(encoding="utf-8"))
+    nouvelles = [o for o in unified if o.get("nouvelle")]
+
+    disparues: list[dict[str, Any]] = []
+    report_path = data_dir / "rapport_collecte.json"
+    if report_path.is_file():
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        changements = rep.get("changements_depuis_precedente") or {}
+        disparues = list(changements.get("disparues") or [])
+
+    lines = [
+        "\n================================================================================",
+        " NOUVEAUTÉS ET OFFRES DISPARUES DEPUIS LA COLLECTE PRÉCÉDENTE",
+        "================================================================================",
+        f" • Offres nouvelles  : {len(nouvelles)}",
+        f" • Offres disparues  : {len(disparues)}",
+    ]
+
+    if nouvelles:
+        lines.append("\n --- OFFRES NOUVELLES ---")
+        for idx, o in enumerate(nouvelles[:limit], start=1):
+            titre = o.get("titre_employeur") or o.get("titre") or "Sans titre"
+            emp = o.get("entreprise") or "Non spécifié"
+            lines.append(f"  {idx:2d}. [{o.get('id')}] {titre} — {emp} ({o.get('url')})")
+        if len(nouvelles) > limit:
+            lines.append(f"  ... et {len(nouvelles) - limit} autre(s) offre(s) nouvelle(s).")
+
+    if disparues:
+        lines.append("\n --- OFFRES DISPARUES ---")
+        for idx, d in enumerate(disparues[:limit], start=1):
+            lines.append(f"  {idx:2d}. {d.get('titre', 'Sans titre')} — {d.get('entreprise', 'Non spécifié')} ({d.get('url', '')})")
+        if len(disparues) > limit:
+            lines.append(f"  ... et {len(disparues) - limit} autre(s) offre(s) disparue(s).")
+
+    if not nouvelles and not disparues:
+        lines.append("\n Aucun changement détecté par rapport à la collecte précédente.")
+    return "\n".join(lines)
+
+
+# ==============================================================================
+# 3. Orchestration (Collecte légère, Consolidation hors ligne, Collecte complète)
+# ==============================================================================
+def collect_all_sources(
+    guichet_limit: int = 8,
+    other_limit: int = 4,
+    student_only: bool = False,
+    keyword: Optional[str] = None,
+    delay: float = 2.0,
+    pages: int = 1,
+    use_cache: bool = True,
+    cache_dir: Path = CACHE_DIR,
+) -> list[dict[str, Any]]:
+    """Collecte rapide et enrichissement d'un échantillon sur les 5 sources avec cache 24 h."""
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "fr-CA,fr;q=0.9"})
+
+    all_offers: list[JobBankOffer] = []
+
+    first_url = build_cnp_search_url(province="QC", student_only=student_only, keyword=keyword, page=1)
+    allowed, _ = check_robots_permission(session, GUICHET_BASE_URL, first_url, default_delay=DEFAULT_CRAWL_DELAY)
+    if allowed:
+        try:
+            ge_offers = collect_guichet_paginated_offers(
+                session=session,
+                pages=pages,
+                province="QC",
+                student_only=student_only,
+                keyword=keyword,
+                delay=delay,
+            )
+            print(f"  -> {len(ge_offers)} offres TI détectées sur {max(1, pages)} page(s) CNP. Enrichissement de {guichet_limit} fiches...")
+            for idx, off in enumerate(ge_offers[:guichet_limit], start=1):
+                try:
+                    detail_html, from_cache = get_cached_or_fetch(
+                        session,
+                        off.url,
+                        cache_dir=cache_dir,
+                        delay=delay,
+                        use_cache=use_cache,
+                    )
+                    parse_job_detail_html(detail_html, off, student_filter=student_only)
+                    tag = "CACHE" if from_cache else "HTTP"
+                    print(
+                        f"  ✓ ({idx}/{guichet_limit}) [ge|{tag}|CNP:{off.code_cnp}] "
+                        f"{off.titre_employeur or off.titre} — {off.entreprise} ({len(off.competences_cles)} technos)"
+                    )
+                    all_offers.append(off)
+                except requests.RequestException as exc:
+                    print(f"  ! Erreur fiche {off.url}: {exc}")
+        except requests.RequestException as exc:
+            print(f"  ! Erreur recherche Guichet-Emplois : {exc}")
+
+    tc_query = keyword or ("stage informatique" if student_only else "développeur informatique")
+    tc_url = f"https://ca.talent.com/fr/jobs?k={quote_plus(tc_query)}&l={quote_plus('Québec, QC')}"
+    print(f"\n[Source 2 - Talent.com Canada] Recherche : {tc_url}")
+    try:
+        tc_resp = session.get(tc_url, timeout=15)
+        tc_resp.raise_for_status()
+        tc_links = parse_talent_search_json_ld(tc_resp.text)
+        print(f"  -> {len(tc_links)} offres détectées dans l'ItemList JSON-LD.")
+        tc_count = 0
+        for u in tc_links:
+            if tc_count >= other_limit:
+                break
+            detail_html, from_cache = get_cached_or_fetch(
+                session,
+                u,
+                cache_dir=cache_dir,
+                delay=delay,
+                use_cache=use_cache,
+            )
+            parsed = parse_talent_job_detail_html(detail_html, u)
+            if parsed:
+                tc_count += 1
+                tag = "CACHE" if from_cache else "HTTP"
+                print(
+                    f"  ✓ [tc|{tag}|CNP:{parsed.code_cnp}] {parsed.titre} — {parsed.entreprise} "
+                    f"(GPS: {parsed.latitude}, {parsed.longitude})"
+                )
+                all_offers.append(parsed)
+    except requests.RequestException as exc:
+        print(f"  ! Erreur Talent.com : {exc}")
+
+    try:
+        jb_links = collect_jobboom_paginated_urls(session=session, pages=pages, delay=delay)
+        print(f"  -> {len(jb_links)} offres organiques trouvées sur {max(1, pages)} page(s) Jobboom.")
+        jb_count = 0
+        for u in jb_links:
+            if jb_count >= other_limit:
+                break
+            detail_html, from_cache = get_cached_or_fetch(
+                session,
+                u,
+                cache_dir=cache_dir,
+                delay=delay,
+                use_cache=use_cache,
+            )
+            parsed = parse_json_ld_job_posting(detail_html, u, source_name="jobboom", id_prefix="jb")
+            if parsed:
+                jb_count += 1
+                tag = "CACHE" if from_cache else "HTTP"
+                print(f"  ✓ [jb|{tag}|CNP:{parsed.code_cnp}] {parsed.titre} — {parsed.entreprise} ({len(parsed.competences_cles)} technos)")
+                all_offers.append(parsed)
+    except requests.RequestException as exc:
+        print(f"  ! Erreur Jobboom : {exc}")
+
+    ji_query = keyword or ("stage informatique" if student_only else "développeur")
+    ji_url = f"https://www.jobillico.com/recherche-emploi?skwd={quote(ji_query)}&scty={quote('Québec, QC')}"
+    print(f"\n[Source 4 - Jobillico Québec] Recherche : {ji_url}")
+    try:
+        ji_resp = session.get(ji_url, timeout=15)
+        ji_resp.raise_for_status()
+        ji_links = parse_jobillico_listing_html(ji_resp.text)
+        print(f"  -> {len(ji_links)} offres détectées sur Jobillico.")
+        ji_count = 0
+        for u in ji_links:
+            if ji_count >= other_limit:
+                break
+            detail_html, from_cache = get_cached_or_fetch(
+                session,
+                u,
+                cache_dir=cache_dir,
+                delay=delay,
+                use_cache=use_cache,
+            )
+            parsed = parse_json_ld_job_posting(detail_html, u, source_name="jobillico", id_prefix="ji")
+            if parsed:
+                ji_count += 1
+                tag = "CACHE" if from_cache else "HTTP"
+                print(f"  ✓ [ji|{tag}|CNP:{parsed.code_cnp}] {parsed.titre} — {parsed.entreprise} ({len(parsed.competences_cles)} technos)")
+                all_offers.append(parsed)
+    except requests.RequestException as exc:
+        print(f"  ! Erreur Jobillico : {exc}")
+
+    all_offers.extend(fetch_remotive_canada_offers(session, limit=other_limit, use_cache=use_cache, cache_dir=cache_dir))
+
+    recent_offers, nb_old = split_recent_offers(all_offers)
+    if nb_old:
+        print(f"\n  -> {nb_old} offre(s) antérieure(s) à 2026 écartée(s) par le filtre de fraîcheur.")
+    return [asdict(o) for o in recent_offers]
+
+
+def consolidate_data_directory(data_dir: Path = DATA_DIR) -> dict[str, Any]:
+    """
+    Charge les 5 fichiers JSON par source sous `data/`, applique le filtrage CNP 2021 TI,
+    l'enrichissement et la déduplication/fusion, puis génère les fichiers unifiés et l'historique.
+    """
+    source_files = [
+        ("guichet-emplois", "ge", "offres_guichet_emplois.json"),
+        ("jobboom", "jb", "offres_jobboom.json"),
+        ("talent-canada", "tc", "offres_talent.json"),
+        ("jobillico", "ji", "offres_jobillico.json"),
+        ("remotive", "rem", "offres_remotive.json"),
+    ]
+    all_offers: list[JobBankOffer] = []
+    per_source_counts: dict[str, dict[str, int]] = {}
+
+    for src_name, prefix, filename in source_files:
+        fpath = data_dir / filename
+        if not fpath.is_file():
+            continue
+        raw_items = json.loads(fpath.read_text(encoding="utf-8"))
+        src_retained_offers: list[JobBankOffer] = []
+        retained = 0
+        rejected = 0
+        rejected_old = 0
+        for item in raw_items:
+            raw_id = str(item.get("source_id") or str(item.get("id", "")).split("-")[-1])
+            oid = str(item.get("id") or f"{prefix}-{raw_id}")
+            off = JobBankOffer(
+                id=oid,
+                source_id=raw_id,
+                url=normalize_job_url(item.get("url") or ""),
+                titre=item.get("titre"),
+                titre_employeur=item.get("titre_employeur"),
+                code_cnp=item.get("code_cnp"),
+                cnp_title=item.get("cnp_title"),
+                domaine_ti=item.get("domaine_ti"),
+                entreprise=item.get("entreprise"),
+                lieu=item.get("lieu"),
+                ville=item.get("ville"),
+                region_administrative=item.get("region_administrative"),
+                code_postal=item.get("code_postal"),
+                province=item.get("province") or "QC",
+                pays=item.get("pays") or "Canada",
+                source=src_name,
+                source_partenaire=item.get("source_partenaire"),
+                url_partenaire=item.get("url_partenaire"),
+                date_publication=parse_iso_date(item.get("date_publication")),
+                date_fin=parse_iso_date(item.get("date_fin")),
+                type_poste=item.get("type_poste"),
+                modalite=item.get("modalite"),
+                niveau_etudes=item.get("niveau_etudes"),
+                experience_requise=item.get("experience_requise"),
+                niveau_seniorite=item.get("niveau_seniorite"),
+                salaire=item.get("salaire"),
+                salaire_min=item.get("salaire_min"),
+                salaire_max=item.get("salaire_max"),
+                unite_salaire=item.get("unite_salaire"),
+                est_stage=bool(item.get("est_stage", False)),
+                statut_stage=item.get("statut_stage") or "not_indicated",
+                competences_cles=list(item.get("competences_cles") or []),
+                missions_cles=list(item.get("missions_cles") or []),
+                latitude=item.get("latitude"),
+                longitude=item.get("longitude"),
+                http_status=int(item.get("http_status") or 200),
+                description=item.get("description"),
+                date_extraction=item.get("date_extraction") or datetime.now(timezone.utc).isoformat(),
+            )
+            cnp_res = classify_cnp_2021(
+                off.titre_employeur or off.titre,
+                off.description,
+                off.cnp_title,
+                off.competences_cles,
+                source=src_name,
+            )
+            if cnp_res is None:
+                rejected += 1
+                continue
+            if not is_recent_and_valid_offer(off):
+                rejected_old += 1
+                continue
+            off.code_cnp = cnp_res[0]
+            if not off.cnp_title:
+                off.cnp_title = cnp_res[1]
+            enrich_offer_metadata(off)
+            src_retained_offers.append(off)
+            all_offers.append(off)
+            retained += 1
+
+        fpath.write_text(
+            json.dumps([asdict(o) for o in src_retained_offers], indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        per_source_counts[src_name] = {
+            "brutes_lues": len(raw_items),
+            "retenues_ti_cnp": retained,
+            "rejetees_hors_ti": rejected,
+            "rejetees_pre_2026": rejected_old,
+        }
+
+    unified, dedup_stats = unify_and_deduplicate_offers(all_offers)
+    return save_unified_outputs(data_dir, unified, per_source_counts, dedup_stats)
+
+
+def run_autonomous_full_collection(
+    data_dir: Path = DATA_DIR,
+    cache_dir: Path = CACHE_DIR,
+    guichet_pages: int = 9,
+    jobboom_pages: int = 10,
+    delay: float = 0.25,
+    use_cache: bool = True,
+) -> dict[str, Any]:
+    """
+    Exécute la collecte autonome complète sur les 5 plateformes (avec cache disque 24 h),
+    filtre par CNP TI et fraîcheur 2026, déduplique et enregistre toutes les sorties sous `data/`.
+    """
+    session = requests.Session()
+    session.headers.update(
+        {
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "fr-CA,fr;q=0.9,en-CA;q=0.8",
+        }
+    )
+    data_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    per_source_counts: dict[str, dict[str, int]] = {}
+    total_intra_merged = 0
+
+    # 1. Guichet-Emplois Canada
+    print("\n==================================================================")
+    print(" [1/5] Collecte autonome Guichet-Emplois Canada (14 codes CNP TI)")
+    print("==================================================================")
+    ge_cards: list[JobBankOffer] = []
+    seen_ge_ids: set[str] = set()
+    ge_search_delay = max(delay, 1.0)
+    ge_detail_delay = max(delay, 0.35)
+    for page_num in range(1, max(1, guichet_pages) + 1):
+        page_url = build_cnp_search_url(province="QC", page=page_num)
+        try:
+            page_html, _ = get_cached_or_fetch(
+                session,
+                page_url,
+                cache_dir=cache_dir,
+                delay=0.0 if (use_cache and from_cache_check(page_url, cache_dir)) else ge_search_delay,
+                use_cache=use_cache,
+            )
+            page_offers = parse_search_results_html(page_html)
+            if not page_offers:
+                if page_num == 1:
+                    print("  ! Alerte Guichet-Emplois : 0 carte détectée sur la page 1 (vérifiez la réponse du serveur).")
+                break
+            new_on_page = 0
+            for off in page_offers:
+                if off.id not in seen_ge_ids:
+                    seen_ge_ids.add(off.id)
+                    ge_cards.append(off)
+                    new_on_page += 1
+            print(f"  -> Page {page_num} : {len(page_offers)} cartes lues ({new_on_page} nouvelles, total: {len(ge_cards)})")
+            if new_on_page == 0:
+                break
+        except requests.RequestException as exc:
+            print(f"  ! Erreur page {page_num} Guichet-Emplois : {exc}")
+            break
+
+    ge_enriched: list[JobBankOffer] = []
+    for idx, off in enumerate(ge_cards, start=1):
+        try:
+            detail_html, from_cache = get_cached_or_fetch(
+                session,
+                off.url,
+                cache_dir=cache_dir,
+                delay=0.0 if (use_cache and from_cache_check(off.url, cache_dir)) else ge_detail_delay,
+                use_cache=use_cache,
+            )
+            parse_job_detail_html(detail_html, off)
+            ge_enriched.append(off)
+            if idx % 25 == 0 or idx == len(ge_cards):
+                tag = "CACHE" if from_cache else "HTTP"
+                print(f"  ✓ Fiches Guichet-Emplois enrichies : {idx}/{len(ge_cards)} (dernière [{tag}] : {off.id})")
+        except requests.RequestException as exc:
+            print(f"  ! Erreur fiche {off.url} : {exc}")
+            enrich_offer_metadata(off)
+            ge_enriched.append(off)
+
+    ge_dedup, ge_dstats = unify_and_deduplicate_offers(ge_enriched)
+    total_intra_merged += ge_dstats["doublons_intra_fusionnes"]
+    ge_dedup, ge_old = split_recent_offers(ge_dedup)
+    per_source_counts["guichet-emplois"] = {
+        "brutes_lues": len(ge_enriched),
+        "retenues_ti_cnp": len(ge_dedup),
+        "rejetees_hors_ti": 0,
+        "rejetees_pre_2026": ge_old,
+    }
+
+    # 2. Jobboom Québec
+    print("\n==================================================================")
+    print(" [2/5] Collecte autonome Jobboom Québec (Secteur TI _i10lfr)")
+    print("==================================================================")
+    jb_urls: list[str] = []
+    for page_num in range(1, max(1, jobboom_pages) + 1):
+        jb_list_url = f"https://www.jobboom.com/fr/technologies-medias-numeriques/_i10lfr?sortBy=date&page={max(1, page_num)}"
+        try:
+            list_html, _ = get_cached_or_fetch(session, jb_list_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            p_urls = parse_jobboom_listing_html(list_html)
+            if not p_urls:
+                break
+            new_u = [u for u in p_urls if u not in jb_urls]
+            jb_urls.extend(new_u)
+            print(f"  -> Page {page_num} : {len(p_urls)} cartes organiques ({len(new_u)} nouvelles, total: {len(jb_urls)})")
+            if not new_u:
+                break
+        except requests.RequestException as exc:
+            print(f"  ! Erreur page {page_num} Jobboom : {exc}")
+            break
+
+    jb_offers: list[JobBankOffer] = []
+    jb_rejected = 0
+    for u in jb_urls:
+        try:
+            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            parsed = parse_json_ld_job_posting(d_html, u, source_name="jobboom", id_prefix="jb")
+            if parsed is not None:
+                jb_offers.append(parsed)
+            else:
+                jb_rejected += 1
+        except requests.RequestException:
+            continue
+
+    jb_dedup, jb_dstats = unify_and_deduplicate_offers(jb_offers)
+    total_intra_merged += jb_dstats["doublons_intra_fusionnes"]
+    jb_dedup, jb_old = split_recent_offers(jb_dedup)
+    per_source_counts["jobboom"] = {
+        "brutes_lues": len(jb_offers) + jb_rejected,
+        "retenues_ti_cnp": len(jb_dedup),
+        "rejetees_hors_ti": jb_rejected,
+        "rejetees_pre_2026": jb_old,
+    }
+    print(f"  ✓ Jobboom : {len(jb_dedup)} offres TI 2026 uniques retenues ({jb_rejected} hors-TI rejetées, {jb_old} pré-2026 écartées)")
+
+    # 3. Talent.com Canada
+    print("\n==================================================================")
+    print(" [3/5] Collecte autonome Talent.com Canada (JSON-LD + GPS)")
+    print("==================================================================")
+    tc_queries = [
+        ("développeur informatique", "Québec, QC"),
+        ("programmeur analyste", "Montréal, QC"),
+        ("technicien informatique", "Québec, QC"),
+        ("cybersécurité", "Montréal, QC"),
+        ("stage informatique", "Québec, QC"),
+        ("administrateur système réseau", "Montréal, QC"),
+        ("data analyst", "Montréal, QC"),
+        ("devops cloud", "Montréal, QC"),
+    ]
+    tc_urls: list[str] = []
+    for q_kw, q_loc in tc_queries:
+        s_url = f"https://ca.talent.com/fr/jobs?k={quote_plus(q_kw)}&l={quote_plus(q_loc)}"
+        try:
+            s_html, _ = get_cached_or_fetch(session, s_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            for u in parse_talent_search_json_ld(s_html):
+                if u not in tc_urls:
+                    tc_urls.append(u)
+        except requests.RequestException:
+            continue
+
+    tc_offers: list[JobBankOffer] = []
+    tc_rejected = 0
+    for u in tc_urls:
+        try:
+            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            parsed = parse_talent_job_detail_html(d_html, u)
+            if parsed is not None:
+                tc_offers.append(parsed)
+            else:
+                tc_rejected += 1
+        except requests.RequestException:
+            continue
+
+    tc_dedup, tc_dstats = unify_and_deduplicate_offers(tc_offers)
+    total_intra_merged += tc_dstats["doublons_intra_fusionnes"]
+    tc_dedup, tc_old = split_recent_offers(tc_dedup)
+    per_source_counts["talent-canada"] = {
+        "brutes_lues": len(tc_offers) + tc_rejected,
+        "retenues_ti_cnp": len(tc_dedup),
+        "rejetees_hors_ti": tc_rejected,
+        "rejetees_pre_2026": tc_old,
+    }
+    print(f"  ✓ Talent.com : {len(tc_dedup)} offres TI uniques avec GPS retenues ({tc_rejected} hors-TI rejetées)")
+
+    # 4. Jobillico Québec
+    print("\n==================================================================")
+    print(" [4/5] Collecte autonome Jobillico Québec (JSON-LD JobPosting)")
+    print("==================================================================")
+    ji_queries = [
+        ("développeur", "Québec, QC"),
+        ("technicien informatique", "Québec, QC"),
+        ("analyste programmeur", "Montréal, QC"),
+        ("stage informatique", "Montréal, QC"),
+        ("administrateur système", "Québec, QC"),
+        ("cybersécurité", "Montréal, QC"),
+    ]
+    ji_urls: list[str] = []
+    for q_kw, q_loc in ji_queries:
+        s_url = f"https://www.jobillico.com/recherche-emploi?skwd={quote(q_kw)}&scty={quote(q_loc)}"
+        try:
+            s_html, _ = get_cached_or_fetch(session, s_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            for u in parse_jobillico_listing_html(s_html):
+                if u not in ji_urls:
+                    ji_urls.append(u)
+        except requests.RequestException:
+            continue
+
+    ji_offers: list[JobBankOffer] = []
+    ji_rejected = 0
+    for u in ji_urls:
+        try:
+            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            parsed = parse_json_ld_job_posting(d_html, u, source_name="jobillico", id_prefix="ji")
+            if parsed is not None:
+                ji_offers.append(parsed)
+            else:
+                ji_rejected += 1
+        except requests.RequestException:
+            continue
+
+    ji_dedup, ji_dstats = unify_and_deduplicate_offers(ji_offers)
+    total_intra_merged += ji_dstats["doublons_intra_fusionnes"]
+    ji_dedup, ji_old = split_recent_offers(ji_dedup)
+    per_source_counts["jobillico"] = {
+        "brutes_lues": len(ji_offers) + ji_rejected,
+        "retenues_ti_cnp": len(ji_dedup),
+        "rejetees_hors_ti": ji_rejected,
+        "rejetees_pre_2026": ji_old,
+    }
+    print(f"  ✓ Jobillico : {len(ji_dedup)} offres TI uniques retenues ({ji_rejected} hors-TI rejetées)")
+
+    # 5. Remotive API
+    print("\n==================================================================")
+    print(" [5/5] Collecte autonome Remotive API (Télétravail Canada TI)")
+    print("==================================================================")
+    rem_offers: list[JobBankOffer] = []
+    rem_rejected = 0
+    for cat in ("software-dev", "data", "devops", "qa"):
+        api_u = f"https://remotive.com/api/remote-jobs?category={cat}&limit=60"
+        try:
+            raw_json, _ = get_cached_or_fetch(session, api_u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            payload = json.loads(raw_json)
+            for job_item in payload.get("jobs", []):
+                parsed = parse_remotive_job_item(job_item)
+                if parsed is not None:
+                    rem_offers.append(parsed)
+                else:
+                    rem_rejected += 1
+        except (requests.RequestException, json.JSONDecodeError):
+            continue
+
+    rem_dedup, rem_dstats = unify_and_deduplicate_offers(rem_offers)
+    total_intra_merged += rem_dstats["doublons_intra_fusionnes"]
+    rem_dedup, rem_old = split_recent_offers(rem_dedup)
+    per_source_counts["remotive"] = {
+        "brutes_lues": len(rem_offers) + rem_rejected,
+        "retenues_ti_cnp": len(rem_dedup),
+        "rejetees_hors_ti": rem_rejected,
+        "rejetees_pre_2026": rem_old,
+    }
+    print(f"  ✓ Remotive : {len(rem_dedup)} offres TI uniques retenues ({rem_rejected} hors-TI/hors-Canada filtrées)")
+
+    datasets = [
+        ("offres_guichet_emplois.json", ge_dedup),
+        ("offres_jobboom.json", jb_dedup),
+        ("offres_talent.json", tc_dedup),
+        ("offres_jobillico.json", ji_dedup),
+        ("offres_remotive.json", rem_dedup),
+    ]
+    all_combined: list[JobBankOffer] = []
+    for fname, dset in datasets:
+        (data_dir / fname).write_text(
+            json.dumps([asdict(o) for o in dset], indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        all_combined.extend(dset)
+
+    unified, cross_dstats = unify_and_deduplicate_offers(all_combined)
+    dedup_stats = {
+        "total_entree": len(all_combined) + total_intra_merged,
+        "doublons_intra_fusionnes": total_intra_merged + cross_dstats["doublons_intra_fusionnes"],
+        "doublons_inter_fusionnes": cross_dstats["doublons_inter_fusionnes"],
+        "total_unifie": len(unified),
+    }
+    return save_unified_outputs(data_dir, unified, per_source_counts, dedup_stats)
+
+
+# ==============================================================================
+# 4. Purge & Contrôle qualité automatique (`--purger`, `--verifier`)
+# ==============================================================================
+def purge_generated_outputs(
+    data_dir: Path = DATA_DIR,
+    cache_dir: Path = CACHE_DIR,
+    purge_cache: bool = True,
+    keep_history: bool = False,
+) -> list[str]:
+    """
+    Supprime les résultats générés précédemment (et `historique-collectes.csv` sauf `keep_history=True`)
+    ainsi que le cache HTTP, sans planter si un fichier CSV est verrouillé par Excel sous Windows.
+    """
+    removed: list[str] = []
+
+    def _safe_unlink(target: Path) -> bool:
+        try:
+            target.unlink()
+            return True
+        except PermissionError:
+            print(f"  ! Fichier verrouillé (fermez Excel ou l'application qui l'utilise) : data/{target.name}")
+            return False
+
+    if data_dir.is_dir():
+        for pattern in ("offres_*.json", "offres_*.csv", "rapport_collecte.json", "portail_ti_jobtailor.html"):
+            for f in data_dir.glob(pattern):
+                if _safe_unlink(f):
+                    removed.append(f"data/{f.name}")
+        if not keep_history:
+            hist_path = data_dir / "historique-collectes.csv"
+            if hist_path.is_file() and _safe_unlink(hist_path):
+                removed.append("data/historique-collectes.csv")
+    if purge_cache and cache_dir.is_dir():
+        nb = sum(1 for _ in cache_dir.iterdir())
+        shutil.rmtree(cache_dir, ignore_errors=True)
+        removed.append(f"cache/ ({nb} pages en cache)")
+    return removed
+
+
+def verify_generated_dataset(data_dir: Path = DATA_DIR) -> tuple[list[tuple[bool, str]], bool]:
+    """
+    Contrôle automatique des résultats générés (affiche PASS/FAIL dans le terminal) :
+    5 sources, > 350 offres, 100 % TI (CNP valide), 100 % 2026, 0 doublon,
+    descriptions et compétences complètes, CSV Excel, historique et format commun JobOffer.
+    """
+    checks: list[tuple[bool, str]] = []
+
+    def add(ok: bool, label: str) -> None:
+        checks.append((bool(ok), label))
+
+    unified_path = data_dir / "offres_unifiees.json"
+    if not unified_path.is_file():
+        add(False, "data/offres_unifiees.json existe (lancer d'abord --collecte-complete)")
+        return checks, False
+
+    unified = json.loads(unified_path.read_text(encoding="utf-8"))
+    n = len(unified)
+    add(n > 350, f"Plus de 350 offres TI uniques : {n}")
+    sources = Counter(o.get("source") for o in unified)
+    expected = {"guichet-emplois", "jobboom", "talent-canada", "jobillico", "remotive"}
+    add(expected.issubset(sources), f"5 sources présentes : {dict(sources)}")
+    add(all(o.get("code_cnp") in CNP_2021_TI_DICT for o in unified), "100 % des offres ont un code CNP 2021 TI valide (0 hors TI)")
+    old = [o for o in unified if (o.get("date_publication") or "9999") < "2026"]
+    add(not old, f"0 offre publiée avant 2026 ({len(old)} trouvée(s))")
+    add(len({o.get("id") for o in unified}) == n, "Aucun identifiant en double")
+    urls = [o.get("url") for o in unified]
+    add(len(set(urls)) == n, "Aucune URL en double")
+    add(all(o.get("description") for o in unified), "100 % des offres ont une description")
+    add(all(o.get("competences_cles") for o in unified), "100 % des offres ont des compétences clés")
+    add(all(o.get("content_hash") for o in unified), "100 % des offres ont un content_hash")
+    add(all(0 <= int(o.get("score_pertinence_dec", -1)) <= 100 for o in unified), "score_pertinence_dec entre 0 et 100")
+    csv_path = data_dir / "offres_unifiees.csv"
+    add(csv_path.is_file() and csv_path.read_bytes().startswith(b"\xef\xbb\xbf"), "CSV Excel en utf-8-sig (BOM présent)")
+    hist_path = data_dir / "historique-collectes.csv"
+    add(hist_path.is_file() and hist_path.read_bytes().startswith(b"\xef\xbb\xbf"), "historique-collectes.csv présent en utf-8-sig")
+    report_path = data_dir / "rapport_collecte.json"
+    if report_path.is_file():
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        add(rep.get("total_offres_unifiees_ti") == n, "rapport_collecte.json cohérent avec offres_unifiees.json")
+    else:
+        add(False, "rapport_collecte.json existe")
+    for fname in ("offres_guichet_emplois.json", "offres_jobboom.json", "offres_talent.json", "offres_jobillico.json", "offres_remotive.json"):
+        add((data_dir / fname).is_file(), f"data/{fname} existe")
+
+    common_path = data_dir / "offres_format_commun.json"
+    if common_path.is_file():
+        from assistant_et_interface import validate_common_format_records
+
+        common_records = json.loads(common_path.read_text(encoding="utf-8"))
+        common_ok, common_msg = validate_common_format_records(common_records)
+        add(common_ok, common_msg)
+    else:
+        add(False, "data/offres_format_commun.json existe (ajouter --format-commun)")
+
+    return checks, all(ok for ok, _ in checks)

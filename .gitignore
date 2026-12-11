@@ -1,0 +1,24 @@
+# Cache disque local 24h (Lot 3)
+cache/
+
+# Python
+__pycache__/
+*.py[codz]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environnements virtuels & variables locales
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Logs & OS / IDE
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
