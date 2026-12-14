@@ -772,11 +772,20 @@ def build_web_dashboard_html() -> str:
     async function loadVerifier() {{
       const res = await apiJson('/api/verifier');
       const sum = document.getElementById('verifier-summary');
+      const list = document.getElementById('verifier-list');
+      list.textContent = '';
+      if (res.empty) {{
+        sum.textContent = "En attente d'une collecte (data/ vide)";
+        sum.style.color = '#93c5fd';
+        const row = document.createElement('div');
+        row.className = 'check-item muted';
+        row.textContent = "Lancez une collecte complète dans l'onglet « 5. Pipeline & Maintenance » pour activer les 19 contrôles.";
+        list.appendChild(row);
+        return;
+      }}
       const okCount = res.checks.filter(c => c[0]).length;
       sum.textContent = (res.all_ok ? 'TOUT EST OK : ' : 'DES VÉRIFICATIONS ONT ÉCHOUÉ : ') + okCount + ' / ' + res.checks.length;
       sum.style.color = res.all_ok ? '#4ade80' : '#f87171';
-      const list = document.getElementById('verifier-list');
-      list.textContent = '';
       res.checks.forEach(([ok, label]) => {{
         const row = document.createElement('div');
         row.className = 'check-item';
@@ -1085,8 +1094,9 @@ def create_web_handler(
                 return
 
             if route == "/api/verifier":
+                is_empty = not (data_dir / "offres_unifiees.json").is_file()
                 checks, all_ok = verify_generated_dataset(data_dir)
-                self._send_json({"checks": checks, "all_ok": all_ok})
+                self._send_json({"checks": checks, "all_ok": all_ok, "empty": is_empty})
                 return
 
             if route == "/api/format-commun":
