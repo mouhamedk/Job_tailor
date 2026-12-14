@@ -599,7 +599,7 @@ def _extract_candidate_header_and_evidence(cv_text: str) -> tuple[str, list[str]
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in cv_text.splitlines() if ln.strip()]
     candidate_name = "[Votre Prénom Nom]"
     if lines:
-        first = lines[0].strip("-•*# ")
+        first = re.split(r"\s+[—–|]\s+", lines[0].strip("-•*# "))[0].strip()
         words = first.split()
         low = first.lower()
         if 2 <= len(words) <= 4 and not any(
@@ -608,13 +608,18 @@ def _extract_candidate_header_and_evidence(cv_text: str) -> tuple[str, list[str]
             candidate_name = first
 
     evidence: list[str] = []
+    skip_prefix_re = re.compile(
+        r"^(?:objectif|comp[ée]tences|langues?|formation|[ée]tudes|disponibilit[ée]|"
+        r"programmation|d[ée]veloppement|bases?\s+de\s+donn[ée]es|devops|syst[èe]mes|m[ée]thodologies|outils)[^:\n]{0,30}:",
+        re.I,
+    )
     for ln in lines[1:]:
-        clean_ln = ln.lstrip("-•* ").strip()
-        if len(clean_ln) < 18 or len(clean_ln) > 220:
+        clean_ln = ln.lstrip("-•*• ").strip()
+        if len(clean_ln) < 18 or len(clean_ln) > 220 or clean_ln.endswith(":") or skip_prefix_re.match(clean_ln):
             continue
         if any(k in clean_ln.lower() for k in ("@", "linkedin.com", "github.com", "courriel", "téléphone", "telephone")):
             continue
-        if re.search(r"(?:^[-•*]|\b(?:projet|développ|conception|mise en place|stage|expérience|api|base de données|réseau|support|déploiement)\b)", ln, re.I) or extract_tech_skills(clean_ln):
+        if re.search(r"(?:^[•\-*]|\b(?:projet|développ|conception|mise en place|conteneurisation|automatisation|stage|expérience|soutien|administration|api|base de données|réseau|support|déploiement)\b)", ln, re.I) or extract_tech_skills(clean_ln):
             if clean_ln not in evidence:
                 evidence.append(clean_ln)
         if len(evidence) >= 5:
@@ -785,23 +790,26 @@ def generate_tailored_cover_letter(
     else:
         skills_sentence = "J'ai consolidé de solides bases pratiques en développement logiciel, bases de données et infrastructure TI."
 
+    proof_txt = cv_evidence[0].rstrip(". ") if cv_evidence else ""
     proof_sentence = (
-        f" Lors de mon parcours, j'ai notamment réalisé ce qui suit : {cv_evidence[0]}."
-        if cv_evidence
+        f" Lors de mes projets récents, j'ai notamment travaillé sur : {proof_txt}."
+        if proof_txt
         else ""
     )
-    langs_sentence = (
-        f" Je maîtrise également {', '.join(profile.langues).lower()}."
-        if profile.langues
-        else ""
-    )
+    langs_str = " et ".join(l.lower() for l in profile.langues)
+    langs_sentence = f" Je maîtrise également le {langs_str}." if langs_str else ""
 
+    role_phrase = (
+        f"pour le poste « {display_title} »"
+        if display_title.lower().startswith("stage")
+        else f"à titre de {display_title}"
+    )
     body_lines = [
         f"Objet : Candidature — {display_title} ({city_label})",
         "",
         "Madame, Monsieur,",
         "",
-        f"[VOUS] L'opportunité de rejoindre {employer} à titre de {display_title} ({city_label}) a immédiatement retenu mon attention. Votre offre met en avant des défis concrets qui correspondent directement aux orientations vers lesquelles je souhaite évoluer{mission_clause}.",
+        f"[VOUS] L'opportunité de rejoindre {employer} {role_phrase} ({city_label}) a immédiatement retenu mon attention. Votre offre met en avant des défis concrets qui correspondent directement aux orientations vers lesquelles je souhaite évoluer{mission_clause}.",
         "",
         f"[MOI] {parcours_intro}, j'ai acquis une approche rigoureuse et orientée résultats.{proof_sentence} {skills_sentence}{langs_sentence}",
         "",

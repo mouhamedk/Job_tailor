@@ -448,17 +448,17 @@ def classify_cnp_2021(
             return "22221", CNP_2021_TI_DICT["22221"]
 
         if re.search(
-            r"\b(?:reseaux?|network\w*|administrateur\w*\s+de\s+systemes?|administrateur\w*\s+systemes?|"
-            r"administrateur\w*\s+des\s+systemes|system\s+administrator|sysadmin|infrastructure\s+informatique|"
+            r"\b(?:reseaux?|network\w*|administrateur\w*(?:\s+\w+){0,2}\s+(?:de\s+|des\s+)?systemes?|"
+            r"system\s+administrator|sysadmin|infrastructure\s+informatique|"
             r"infrastructure\s+ti|centre\s+de\s+donnees|data\s+center|telecommunications)\b",
             cand_norm,
         ):
             return "22220", CNP_2021_TI_DICT["22220"]
 
         if re.search(
-            r"\b(?:directeur\w*\s+ti|directeur\w*\s+technique\s+cloud|directeur\w*\s+des\s+operations\s+informatiques|"
-            r"directeur\w*\s+de\s+l\s+ingenierie\s+logicielle|director\s+of\s+it|software\s+engineering\s+director|"
-            r"head\s+of\s+engineering|chef\w*\s+d\s+equipe\s+ti|chef\w*\s+d\s+equipe\s+systemes|gestionnaire\s+ti|"
+            r"\b(?:directeur\w*\s+ti|directeur\w*\s+technique\s+cloud|directeur\w*\s+des\s+operations\s+(?:informatiques|et\s+du\s+numerique)|"
+            r"gestionnaire\w*\s+des\s+operations\s+.*numerique\w*|directeur\w*\s+de\s+l\s+ingenierie\s+logicielle|director\s+of\s+it|software\s+engineering\s+director|"
+            r"head\s+of\s+engineering|chef\w*\s+d\s+equipe\s+ti|chef\w*\s+d\s+equipe\s+systemes|gestionnaire\s+ti|responsable\s+ti|"
             r"gestionnaire.*gouvernance\s+ti|it\s+manager|chef\s+de\s+projet.*ti|gestionnaire\s+de\s+projet.*ti|"
             r"gestionnaire\s+du\s+programme\s+technique|technical\s+program\s+manager|gestionnaire\s+du\s+web|"
             r"delivery\s+lead)\b",
@@ -518,9 +518,10 @@ def classify_cnp_2021(
             return "21221", CNP_2021_TI_DICT["21221"]
 
         if re.search(
-            r"\b(?:analyste\w*\s+en\s+informatique|analyste\w*\s+en\s+technologie|analyste\w*\s+ti|"
-            r"analyste\w*\s+de\s+systemes|architecte\w*\s+de\s+systemes|specialiste\w*\s+en\s+informatique|"
-            r"specialiste\w*\s+en\s+configuration\s+informatique|documentation\s+technique|"
+            r"\b(?:analyste\w*(?:\s+en)?\s+informatique|analyste\w*\s+en\s+technologie|analyste\w*\s+ti|"
+            r"analyste\w*\s+de\s+systemes|architecte\w*\s+de\s+systemes|specialiste\w*(?:\s+en)?\s+informatique|"
+            r"specialiste\w*\s+en\s+configuration\s+informatique|stagiaire\w*(?:\s+en)?\s+informatique|stagiaire\s+ti|"
+            r"conseiller\w*\s+en\s+informatique|consultant\w*\s+en\s+informatique|documentation\s+technique|"
             r"redacteur\w*\s+technique|redactrice\w*\s+technique|auditeur\w*\s+ti|gouvernance\s+ti)\b",
             cand_norm,
         ):
@@ -537,19 +538,16 @@ def classify_cnp_2021(
         return None
 
     res_secondary = _match_cnp_on_title(secondary_norm)
-    if res_secondary is not None:
-        # L'appellation CNP seule ne suffit pas quand l'employeur fournit son propre intitulé :
-        # il faut au moins une technologie TI détectée dans l'intitulé ou la description.
-        if not (competences or extract_tech_skills(title, description)):
-            return None
+    if res_secondary is not None and (competences or extract_tech_skills(title, description)):
         return res_secondary
 
     if re.search(
         r"\b(?:baccalaureat\s+en\s+informatique|dec\s+en\s+informatique|developpement\s+logiciel|"
-        r"software\s+development|infrastructure\s+informatique|systemes\s+informatiques)\b",
+        r"software\s+development|infrastructure\s+informatique|systemes\s+informatiques|"
+        r"technologies\s+de\s+l\s+information|projets\s+technologiques)\b",
         d_norm,
     ):
-        if re.search(r"\b(?:gestion\s+de\s+projets?|responsable\s+de\s+projets?|programme)\b", t_norm):
+        if re.search(r"\b(?:gestion\w*\s+des?\s+(?:projets?|operations)|responsable\s+de\s+projets?|programme)\b", t_norm):
             return "20012", CNP_2021_TI_DICT["20012"]
         return "21222", CNP_2021_TI_DICT["21222"]
 
@@ -1214,7 +1212,9 @@ def enrich_offer_metadata(
     offer.region_administrative = offer.region_administrative or reg_admin
     offer.code_postal = offer.code_postal or postal
 
-    if not offer.modalite and offer.description:
+    if offer.modalite and _strip_accents(offer.modalite.lower()) in ("a distance", "teletravail", "remote"):
+        offer.modalite = "Télétravail"
+    elif not offer.modalite and offer.description:
         low_d = _strip_accents(offer.description.lower())
         if "hybride" in low_d or "hybrid" in low_d:
             offer.modalite = "Hybride"

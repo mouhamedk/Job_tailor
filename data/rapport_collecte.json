@@ -1,156 +1,199 @@
 {
-  "date_generation": "2026-12-11T18:59:33.085221+00:00",
-  "auteur": "Mamadou (Livrable 3 - Lot 4 final)",
-  "total_offres_unifiees_ti": 385,
+  "date_generation": "2026-12-14T16:25:25.109473+00:00",
+  "auteur": "Mamadou — JobTailor",
+  "total_offres_unifiees_ti": 249,
   "deduplication": {
-    "total_entree": 388,
+    "total_entree": 256,
     "doublons_intra_fusionnes": 0,
-    "doublons_inter_fusionnes": 3,
-    "total_unifie": 385
+    "doublons_inter_fusionnes": 7,
+    "total_unifie": 249
   },
   "doublons_exemples": [
-    "ji-17739492 (aussi publié sur : jb-3727362)",
+    "jb-3732896 (aussi publié sur : ji-17767182)",
+    "ji-17713446 (aussi publié sur : jb-3724198)",
     "jb-3711730 (aussi publié sur : ji-17654562)",
-    "jb-3701613 (aussi publié sur : ji-17568534)"
+    "jb-3701613 (aussi publié sur : ji-17568534)",
+    "tc-649942685451422210 (aussi publié sur : ji-17758959)",
+    "tc-649939154719410690 (aussi publié sur : ji-17766273)",
+    "tc-649103025553476685 (aussi publié sur : ji-17711655)"
   ],
   "collecte_par_source": {
     "guichet-emplois": {
-      "brutes_lues": 225,
-      "retenues_ti_cnp": 225,
+      "brutes_lues": 65,
+      "retenues_ti_cnp": 65,
       "rejetees_hors_ti": 0,
-      "rejetees_pre_2026": 0
+      "rejetees_pre_2026_ou_expirees": 0
     },
     "jobboom": {
-      "brutes_lues": 85,
-      "retenues_ti_cnp": 85,
+      "brutes_lues": 70,
+      "retenues_ti_cnp": 70,
       "rejetees_hors_ti": 0,
-      "rejetees_pre_2026": 0
+      "rejetees_pre_2026_ou_expirees": 0
     },
     "talent-canada": {
-      "brutes_lues": 37,
-      "retenues_ti_cnp": 37,
+      "brutes_lues": 75,
+      "retenues_ti_cnp": 75,
       "rejetees_hors_ti": 0,
-      "rejetees_pre_2026": 0
+      "rejetees_pre_2026_ou_expirees": 0
     },
     "jobillico": {
-      "brutes_lues": 36,
-      "retenues_ti_cnp": 36,
+      "brutes_lues": 42,
+      "retenues_ti_cnp": 42,
       "rejetees_hors_ti": 0,
-      "rejetees_pre_2026": 0
+      "rejetees_pre_2026_ou_expirees": 0
     },
     "remotive": {
-      "brutes_lues": 5,
-      "retenues_ti_cnp": 5,
+      "brutes_lues": 4,
+      "retenues_ti_cnp": 4,
       "rejetees_hors_ti": 0,
-      "rejetees_pre_2026": 0
+      "rejetees_pre_2026_ou_expirees": 0
     }
   },
   "repartition_sources_unifiees": {
-    "guichet-emplois": 225,
-    "jobboom": 84,
-    "talent-canada": 37,
-    "jobillico": 34,
-    "remotive": 5
+    "talent-canada": 75,
+    "jobboom": 69,
+    "guichet-emplois": 65,
+    "jobillico": 36,
+    "remotive": 4
   },
   "repartition_codes_cnp_2021": {
-    "21222 - Spécialistes en informatique": 168,
-    "21232 - Développeurs et programmeurs de logiciels": 45,
-    "21231 - Ingénieurs et concepteurs en logiciel": 38,
-    "21211 - Spécialistes des données": 38,
-    "22221 - Agents de soutien aux utilisateurs": 27,
-    "22220 - Techniciens de réseaux informatiques": 18,
-    "21220 - Spécialistes en cybersécurité": 14,
+    "21232 - Développeurs et programmeurs de logiciels": 54,
+    "22220 - Techniciens de réseaux informatiques": 37,
+    "22221 - Agents de soutien aux utilisateurs": 32,
+    "21211 - Spécialistes des données": 29,
+    "21222 - Spécialistes en informatique": 18,
+    "21231 - Ingénieurs et concepteurs en logiciel": 18,
+    "21234 - Développeurs et programmeurs Web": 14,
+    "21220 - Spécialistes en cybersécurité": 12,
     "21221 - Spécialistes des systèmes d'affaires": 11,
-    "20012 - Gestionnaires des systèmes informatiques": 10,
-    "21234 - Développeurs et programmeurs Web": 6,
-    "21223 - Analystes de bases de données et administrateurs de données": 4,
-    "21233 - Concepteurs Web": 4,
-    "22222 - Évaluateurs de systèmes informatiques": 2
+    "20012 - Gestionnaires des systèmes informatiques": 9,
+    "21223 - Analystes de bases de données et administrateurs de données": 6,
+    "21230 - Développeurs de systèmes informatiques et programmeurs": 4,
+    "22222 - Évaluateurs de systèmes informatiques": 3,
+    "21233 - Concepteurs Web": 2
   },
   "repartition_domaines_ti": {
-    "tech_backend": 227,
-    "tech_support": 54,
-    "data_ia": 47,
-    "devops_cloud": 38,
-    "cybersecurite": 14,
-    "tech_frontend": 5
+    "tech_backend": 91,
+    "tech_support": 73,
+    "data_ia": 45,
+    "devops_cloud": 21,
+    "cybersecurite": 12,
+    "tech_frontend": 7
   },
   "repartition_regions_administratives_qc": {
-    "Montréal": 95,
-    "Montérégie": 60,
-    "Capitale-Nationale": 53,
-    "Laurentides": 32,
-    "Chaudière-Appalaches": 26,
-    "Lanaudière": 23,
-    "Estrie": 23,
-    "Hors QC / Télétravail": 19,
-    "Outaouais": 10,
-    "Centre-du-Québec": 10,
-    "Mauricie": 7,
-    "Saguenay--Lac-Saint-Jean": 7,
-    "Nord-du-Québec": 5,
+    "Montréal": 132,
+    "Capitale-Nationale": 43,
+    "Montérégie": 24,
+    "Chaudière-Appalaches": 15,
+    "Hors QC / Télétravail": 9,
+    "Estrie": 8,
+    "Laurentides": 4,
     "Laval": 4,
-    "Gaspésie--Îles-de-la-Madeleine": 4,
+    "Centre-du-Québec": 3,
     "Abitibi-Témiscamingue": 3,
-    "Bas-Saint-Laurent": 3,
+    "Saguenay--Lac-Saint-Jean": 2,
+    "Mauricie": 1,
     "Côte-Nord": 1
   },
   "repartition_niveaux_seniorite": {
-    "Intermédiaire": 284,
-    "Senior": 78,
-    "Junior / DEC": 21,
-    "Étudiant / Stage": 2
+    "Intermédiaire": 124,
+    "Senior": 97,
+    "Junior / DEC": 25,
+    "Étudiant / Stage": 3
   },
   "repartition_statuts_stage": {
-    "not_indicated": 383,
-    "confirmed_stage": 2
+    "not_indicated": 246,
+    "confirmed_stage": 3
   },
   "repartition_modalites": {
-    "Sur place": 238,
-    "Non spécifié": 62,
-    "Hybride": 45,
-    "Télétravail": 40
+    "Hybride": 77,
+    "Sur place": 60,
+    "Non spécifié": 56,
+    "Télétravail": 54,
+    "Sur la route": 2
+  },
+  "origines_code_cnp": {
+    "titre": 184,
+    "officiel": 65
   },
   "top_technologies_ti": {
-    "SQL": 266,
-    "Windows Server": 236,
-    "IA / Machine Learning": 61,
-    "Git": 54,
-    "Microsoft 365 / SharePoint": 54,
-    "Azure": 42,
-    "AWS": 41,
-    "Soutien TI / Helpdesk": 37,
-    "CI/CD": 33,
-    "Power BI / Tableau": 33,
-    "Réseaux (TCP/IP, VLAN, VPN)": 33,
-    "Python": 32,
-    "GCP": 31,
-    "Cybersécurité (SIEM / SOC)": 31,
-    "Agile / Scrum": 24,
-    "SQL Server / Oracle": 23,
-    "ServiceNow / Jira / ITIL": 23,
-    "PowerShell / Bash": 22,
-    "SAP / ERP": 21,
-    "Linux": 21,
-    "Docker": 19,
-    "C#": 17,
+    "SQL": 79,
+    "IA / Machine Learning": 69,
+    "Agile / Scrum": 62,
+    "Python": 52,
+    "CI/CD": 52,
+    "Soutien TI / Helpdesk": 49,
+    "Azure": 49,
+    "Réseaux (TCP/IP, VLAN, VPN)": 45,
+    "Windows Server": 43,
+    "Git": 40,
+    "ServiceNow / Jira / ITIL": 40,
+    "SQL Server / Oracle": 37,
+    "Linux": 34,
+    "AWS": 33,
+    "Microsoft 365 / SharePoint": 32,
+    "Java": 31,
+    "JavaScript": 30,
+    "Cybersécurité (SIEM / SOC)": 30,
+    "C#": 29,
+    ".NET": 25,
+    "SAP / ERP": 25,
+    "Power BI / Tableau": 23,
+    "Docker": 21,
+    "Kubernetes": 18,
+    "PowerShell / Bash": 18,
+    "React": 17,
+    "API REST / GraphQL": 17,
     "Terraform / Ansible": 17,
-    "JavaScript": 16,
-    "VMware": 16,
-    "Kubernetes": 16,
-    ".NET": 16,
-    "HTML/CSS": 11,
-    "API REST / GraphQL": 11,
-    "Java": 10
+    "Mobile (iOS / Android)": 16,
+    "HTML/CSS": 16
   },
-  "score_pertinence_dec_moyen": 61.5,
-  "offres_avec_coordonnees_gps": 37,
-  "offres_avec_salaire_chiffre": 242,
-  "offres_avec_description_complete": 385,
+  "score_pertinence_dec_moyen": 59.5,
+  "offres_avec_coordonnees_gps": 75,
+  "offres_avec_salaire_chiffre": 79,
+  "offres_avec_description_non_vide": 249,
+  "offres_avec_description_complete": 246,
+  "offres_resume_partenaire_seul": 3,
+  "offres_avec_competences_detectees": 216,
+  "offres_sans_competence_detectee": 33,
+  "artefacts_encodage_restants": 0,
+  "respect_sources": {
+    "guichet-emplois": {
+      "robots_autorise": true,
+      "delai_http_s": 5.0,
+      "requetes_http": 84,
+      "lectures_cache": 0
+    },
+    "jobboom": {
+      "robots_autorise": true,
+      "delai_http_s": 2.0,
+      "requetes_http": 108,
+      "lectures_cache": 0
+    },
+    "talent-canada": {
+      "robots_autorise": true,
+      "delai_http_s": 2.0,
+      "requetes_http": 124,
+      "lectures_cache": 0
+    },
+    "jobillico": {
+      "robots_autorise": true,
+      "delai_http_s": 2.0,
+      "requetes_http": 62,
+      "lectures_cache": 0
+    },
+    "remotive": {
+      "robots_autorise": true,
+      "delai_http_s": 2.0,
+      "requetes_http": 2,
+      "lectures_cache": 0,
+      "plafond_requetes_passe": 2
+    }
+  },
   "changements_depuis_precedente": {
-    "total_precedent": 385,
+    "total_precedent": 249,
     "nb_nouvelles": 0,
-    "nb_gardees": 385,
+    "nb_gardees": 249,
     "nb_disparues": 0,
     "disparues": []
   }

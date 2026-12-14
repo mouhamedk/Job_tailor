@@ -588,12 +588,22 @@ def save_unified_outputs(
     previous = load_previous_unified_offers(data_dir)
     changes = compare_with_previous_offers(previous, unified)
 
+    prev_respect = respect_sources
+    rep_path = data_dir / "rapport_collecte.json"
+    if prev_respect is None and rep_path.is_file():
+        try:
+            prev_rep = json.loads(rep_path.read_text(encoding="utf-8"))
+            if isinstance(prev_rep, dict):
+                prev_respect = prev_rep.get("respect_sources")
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+
     (data_dir / "offres_unifiees.json").write_text(
         json.dumps([asdict(o) for o in unified], indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     export_offers_to_csv(unified, data_dir / "offres_unifiees.csv")
-    report = build_collection_report(per_source_counts, dedup_stats, unified, respect_sources=respect_sources)
+    report = build_collection_report(per_source_counts, dedup_stats, unified, respect_sources=prev_respect)
     if changes is not None:
         report["changements_depuis_precedente"] = changes
     (data_dir / "rapport_collecte.json").write_text(
