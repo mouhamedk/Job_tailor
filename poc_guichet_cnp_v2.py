@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 import time  # conservé pour compatibilité avec les tests patchant `poc_guichet_cnp_v2.time.sleep`
 from typing import Optional
@@ -52,7 +53,6 @@ from collecteurs import (
 from enrichissement import (
     CNP_2021_TI_DICT,
     CNP_CODES_TI,
-    CNP_DEFAULT_SKILLS,
     MONTHS_FR_EN,
     NON_TI_TITLE_EXCLUSIONS,
     POSTAL_CODE_RE,
@@ -151,8 +151,9 @@ def main() -> None:
     parser.add_argument("--unite-salaire", type=str, default=None, help="Unité salariale pour --salaire-min (heure ou annee)")
     parser.add_argument("--cv", type=str, default=None, help="Piste 4 (JobTailor) : Comparer un CV (.txt, .md, .docx, .json) aux offres TI par Score ATS (/100)")
     parser.add_argument("--top", type=int, default=10, help="Nombre d'offres à afficher pour --cv ou --filtrer (défaut: 10)")
-    parser.add_argument("--lettre", type=str, default=None, help="Piste 4 (JobTailor) : Auditer une lettre de motivation (.txt, .md, .docx) selon la méthode Vous/Moi/Nous")
-    parser.add_argument("--id-offre", type=str, default=None, help="Identifiant de l'offre ciblée pour --lettre (ex: ge-50711091, tc-999)")
+    parser.add_argument("--lettre", type=str, default=None, help="Piste 4 (JobTailor) : Auditer/réviser une lettre de motivation (.pdf, .docx, .txt, .md) selon Vous/Moi/Nous")
+    parser.add_argument("--id-offre", type=str, default=None, help="Identifiant de l'offre ciblée pour --cv / --lettre (ex: ge-50711091, tc-999)")
+    parser.add_argument("--exporter-candidature", type=str, default=None, help="Dossier où enregistrer cv_adapte_<id>.md et lettre_<id>.txt")
     parser.add_argument("--html", action="store_true", help="Générer le portail Web interactif autonome data/portail_ti_jobtailor.html")
     parser.add_argument("--format-commun", action="store_true", help="Exporter data/offres_format_commun.json compatible avec le modèle JobOffer (18 champs)")
     parser.add_argument("--sortie", type=str, default="echantillon_v2.json", help="Fichier JSON de sortie")
@@ -212,12 +213,13 @@ def main() -> None:
         report = run_autonomous_full_collection(
             data_dir=DATA_DIR,
             cache_dir=CACHE_DIR,
-            delay=args.delai if args.delai != 2.0 else 0.25,
+            guichet_pages=args.pages if args.pages != 1 else 5,
+            delay=args.delai,
             use_cache=not args.sans_cache,
         )
         print(
             f"\nCollecte autonome complète terminée : {report['total_offres_unifiees_ti']} offres TI 2026 uniques "
-            f"(descriptions: {report['offres_avec_description_complete']}/{report['total_offres_unifiees_ti']}) "
+            f"(descriptions complètes: {report['offres_avec_description_complete']}/{report['total_offres_unifiees_ti']}) "
             f"enregistrées sous data/"
         )
         if not post_actions:
@@ -257,12 +259,16 @@ def main() -> None:
     if offline_action:
         from assistant_et_interface import (
             audit_cover_letter,
+            build_tailored_cv_plan,
             export_common_format_json,
             filter_offers,
             format_cover_letter_audit_report,
             format_cv_matching_report,
             format_filtered_offers_summary,
+            format_tailored_cover_letter_report,
+            format_tailored_cv_plan_report,
             generate_interactive_html_portal,
+            generate_tailored_cover_letter,
             load_offers_from_json,
             match_cv_against_offers,
             read_cv_document,
@@ -302,33 +308,49 @@ def main() -> None:
             print(f"\n✓ Portail Web interactif autonome généré : {html_path} ({len(filtered)} offres embarquées)")
 
         cv_text_loaded: Optional[str] = None
+        cv_profile = None
         top_matched_offer: Optional[JobBankOffer] = None
         if args.cv:
             cv_path = Path(args.cv)
             if not cv_path.is_absolute() and not cv_path.exists():
                 cv_path = Path(__file__).parent / cv_path
             cv_text_loaded = read_cv_document(cv_path)
-            profile, matches = match_cv_against_offers(cv_text_loaded, filtered, top_n=args.top)
-            print(format_cv_matching_report(profile, matches))
+            cv_profile, matches = match_cv_against_offers(cv_text_loaded, filtered, top_n=args.top)
+            print(format_cv_matching_report(cv_profile, matches))
             if matches:
                 top_matched_offer = matches[0].offer
 
+        target_offer: Optional[JobBankOffer] = None
+        if args.id_offre:
+            target_id = args.id_offre.strip().lower()
+            target_offer = next((o for o in filtered if o.id.lower() == target_id or o.source_id.lower() == target_id), None)
+            if target_offer is None:
+                target_offer = next((o for o in offers if o.id.lower() == target_id or o.source_id.lower() == target_id), None)
+        if target_offer is None:
+            target_offer = top_matched_offer or (filtered[0] if filtered else (offers[0] if offers else None))
+
+        letter_text_loaded: Optional[str] = None
         if args.lettre:
             letter_path = Path(args.lettre)
             if not letter_path.is_absolute() and not letter_path.exists():
                 letter_path = Path(__file__).parent / letter_path
-            letter_text = read_cv_document(letter_path)
-            target_offer: Optional[JobBankOffer] = None
-            if args.id_offre:
-                target_id = args.id_offre.strip().lower()
-                target_offer = next((o for o in filtered if o.id.lower() == target_id or o.source_id.lower() == target_id), None)
-                if target_offer is None:
-                    target_offer = next((o for o in offers if o.id.lower() == target_id or o.source_id.lower() == target_id), None)
-            if target_offer is None:
-                target_offer = top_matched_offer or (filtered[0] if filtered else (offers[0] if offers else None))
+            letter_text_loaded = read_cv_document(letter_path)
             if target_offer is not None:
-                audit_res = audit_cover_letter(letter_text, target_offer, cv_text=cv_text_loaded)
+                audit_res = audit_cover_letter(letter_text_loaded, target_offer, cv_text=cv_text_loaded)
                 print(format_cover_letter_audit_report(audit_res))
+
+        if cv_profile is not None and cv_text_loaded is not None and target_offer is not None:
+            cv_plan = build_tailored_cv_plan(cv_profile, target_offer)
+            print(format_tailored_cv_plan_report(cv_plan))
+            tailored_letter = generate_tailored_cover_letter(cv_text_loaded, target_offer, existing_letter_text=letter_text_loaded)
+            print(format_tailored_cover_letter_report(tailored_letter))
+            if args.exporter_candidature:
+                out_dir = Path(args.exporter_candidature)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", target_offer.id)
+                (out_dir / f"cv_adapte_{safe_id}.md").write_text(cv_plan.cv_adapte_markdown + "\n", encoding="utf-8")
+                (out_dir / f"lettre_{safe_id}.txt").write_text(tailored_letter.lettre_texte + "\n", encoding="utf-8")
+                print(f"\n✓ Dossier candidature exporté dans : {out_dir} (cv_adapte_{safe_id}.md, lettre_{safe_id}.txt)")
 
     if args.verifier:
         checks, all_ok = verify_generated_dataset(DATA_DIR)

@@ -11,11 +11,14 @@ import zipfile
 
 from assistant_et_interface import (
     audit_cover_letter,
+    build_candidate_profile_from_text,
+    build_tailored_cv_plan,
     convert_to_common_format_dict,
     export_common_format_json,
     filter_offers,
     format_filtered_offers_summary,
     generate_interactive_html_portal,
+    generate_tailored_cover_letter,
     is_recent_and_valid_offer,
     match_cv_against_offers,
     read_cv_document,
@@ -581,9 +584,19 @@ class TestPocGuichetCnpV2(unittest.TestCase):
         self.assertTrue(is_recent_and_valid_offer(valid_offer, min_year=2026, reference_date="2026-11-22"))
         self.assertFalse(is_recent_and_valid_offer(valid_offer, min_year=2026, reference_date="2026-12-20"))
 
-        kept, nb_old = split_recent_offers([old_offer, valid_offer])
+        expired_by_default = JobBankOffer(
+            id="ge-exp",
+            source_id="exp",
+            url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/exp",
+            titre="Développeur Python",
+            date_publication="2026-01-10",
+            date_fin="2026-02-01",
+        )
+        self.assertFalse(is_recent_and_valid_offer(expired_by_default, min_year=2026))
+
+        kept, nb_old = split_recent_offers([old_offer, valid_offer, expired_by_default], reference_date="2026-11-22")
         self.assertEqual([o.id for o in kept], ["ge-2026"])
-        self.assertEqual(nb_old, 1)
+        self.assertEqual(nb_old, 2)
 
     def test_filter_offers_multicriteria_offline(self) -> None:
         o1 = enrich_offer_metadata(
@@ -1176,6 +1189,271 @@ class TestPocGuichetCnpV2(unittest.TestCase):
 
             self.assertTrue(observed.get("common_exists"))
             self.assertTrue(observed.get("html_exists"))
+
+    def test_zero_invented_skills_and_rejects_workada_video_noise(self) -> None:
+        from enrichissement import is_ti_coherent_title
+
+        # L'annonce Workada « Remote Video Specialist » ne doit ni passer en TI ni recevoir SQL/Windows Server
+        self.assertIsNone(
+            classify_cnp_2021(
+                title="Remote Video Specialist (Premiere Pro, After Effects, Vidyard)",
+                description="Intitulé employeur : Remote Video Specialist. Emplacement : Québec.",
+                cnp_title="analyste en technologie de l'information",
+                competences=[],
+                source="guichet-emplois",
+            )
+        )
+        self.assertFalse(is_ti_coherent_title("Remote Video Specialist (Premiere Pro, After Effects)"))
+
+        # Une vraie offre TI sans techno explicite garde competences_cles == [] (aucune compétence inventée)
+        ti_no_skills = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-701",
+                source_id="701",
+                url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/701",
+                titre="Analyste en informatique",
+                entreprise="Organisme public",
+                lieu="Québec (QC)",
+                source="guichet-emplois",
+                date_publication="2026-12-10",
+                description="DEC en informatique requis pour accompagner la gouvernance TI et documenter les processus métiers.",
+            )
+        )
+        self.assertEqual(ti_no_skills.competences_cles, [])
+        self.assertEqual(ti_no_skills.code_cnp, "21222")
+        self.assertTrue(ti_no_skills.description_complete)
+
+    def test_clean_broken_punctuation_and_description_completeness(self) -> None:
+        from enrichissement import _clean_text, count_broken_punctuation, has_full_description
+
+        repaired = _clean_text("Architecture d?entreprise :? Conception\ufffd — Es-tu intéressé(e) ? Contacte-nous.")
+        self.assertEqual(repaired, "Architecture d’entreprise : Conception — Es-tu intéressé(e) ? Contacte-nous.")
+        self.assertEqual(count_broken_punctuation(repaired), 0)
+
+        from assistant_et_interface import extract_text_from_pdf_bytes
+        fake_page = MagicMock()
+        fake_page.extract_text.return_value = "Étudiant DEC informatique Python SQL"
+        fake_reader = MagicMock()
+        fake_reader.pages = [fake_page]
+        with patch("pypdf.PdfReader", return_value=fake_reader):
+            pdf_txt = extract_text_from_pdf_bytes(b"%PDF-1.4 sample")
+        self.assertIn("Python SQL", pdf_txt)
+
+        fallback_txt = "Intitulé employeur : Développeur Python. Caractéristiques de l'offre (Talent.com) : Temps plein."
+        self.assertFalse(has_full_description(fallback_txt))
+        self.assertTrue(has_full_description("Description complète du poste de développeur Python et PostgreSQL avec missions détaillées au sein de l'équipe."))
+
+    def test_collapse_multicity_partner_stubs_keeps_full_descriptions(self) -> None:
+        from pipeline import collapse_multicity_partner_stubs
+
+        stub_qc = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-1001",
+                source_id="1001",
+                url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/1001",
+                titre="développeur/développeuse de logiciels",
+                titre_employeur="Remote Software Developer (GitHub)",
+                entreprise="Workada",
+                lieu="Québec (QC)",
+                source="guichet-emplois",
+                source_partenaire="Talent.com",
+                description="Intitulé employeur : Remote Software Developer (GitHub). Caractéristiques de l'offre (Talent.com) : Temps plein.",
+            )
+        )
+        stub_mtl = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-1002",
+                source_id="1002",
+                url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/1002",
+                titre="développeur/développeuse de logiciels",
+                titre_employeur="Remote Software Developer (GitHub)",
+                entreprise="Workada",
+                lieu="Montréal (QC)",
+                source="guichet-emplois",
+                source_partenaire="Talent.com",
+                description="Intitulé employeur : Remote Software Developer (GitHub). Caractéristiques de l'offre (Talent.com) : Temps plein.",
+            )
+        )
+        direct_full = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-1003",
+                source_id="1003",
+                url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/1003",
+                titre="Programmeur Python",
+                entreprise="Ezo Inc.",
+                lieu="Québec (QC)",
+                source="guichet-emplois",
+                source_partenaire="Guichet-Emplois",
+                description="Poste permanent au sein de notre équipe de développement Python, FastAPI, Docker et PostgreSQL pour nos projets clients.",
+            )
+        )
+        kept, collapsed = collapse_multicity_partner_stubs([stub_qc, stub_mtl, direct_full])
+        self.assertEqual(collapsed, 1)
+        self.assertEqual(len(kept), 2)
+        self.assertIn("ge-1002", kept[0].doublons)
+
+    def test_tailored_cv_plan_and_cover_letter_zero_invention(self) -> None:
+        cv_text = (
+            "Amine Diallo\n"
+            "Étudiant au DEC en Techniques de l'informatique — Collège O'Sullivan de Québec\n"
+            "Recherche un stage d'hiver en développement logiciel.\n"
+            "- Projet académique : Conception d'une API REST avec Python, FastAPI et PostgreSQL.\n"
+            "- Compétences : Python, FastAPI, PostgreSQL, Git, Docker, Linux, Français, Anglais.\n"
+        )
+        offer = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-555",
+                source_id="555",
+                url="https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/555",
+                titre="Stagiaire développeur backend",
+                entreprise="Tech Boréal",
+                lieu="Québec (QC)",
+                source="guichet-emplois",
+                est_stage=True,
+                statut_stage="confirmed_stage",
+                description=(
+                    "Missions : Développer des API REST en Python et FastAPI ; gérer la base PostgreSQL ; "
+                    "conteneuriser avec Docker et déployer sur Kubernetes et Terraform."
+                ),
+            )
+        )
+        profile = build_candidate_profile_from_text(cv_text)
+        plan = build_tailored_cv_plan(profile, offer)
+        self.assertIn("Python", plan.competences_a_remonter)
+        self.assertIn("Kubernetes", plan.competences_manquantes_honnetes)
+        self.assertNotIn("Kubernetes", plan.competences_a_remonter)
+        self.assertIn("# Plan d'adaptation CV", plan.cv_adapte_markdown)
+
+        gen_letter = generate_tailored_cover_letter(cv_text, offer)
+        self.assertEqual(gen_letter.mode, "generated")
+        self.assertIn("Tech Boréal", gen_letter.lettre_texte)
+        self.assertIn("Amine Diallo", gen_letter.lettre_texte)
+        self.assertIn("Python", gen_letter.lettre_texte)
+        # Les technos absentes du CV ne sont pas revendiquées dans la lettre générée
+        self.assertNotIn("Kubernetes", gen_letter.lettre_texte)
+        self.assertNotIn("Terraform", gen_letter.lettre_texte)
+        self.assertTrue(any("Kubernetes" in a for a in gen_letter.alertes_honnetete))
+
+        rev_letter = generate_tailored_cover_letter(
+            cv_text,
+            offer,
+            existing_letter_text="Madame, Monsieur, Je postule chez [Nom entreprise] comme développeur.",
+        )
+        self.assertEqual(rev_letter.mode, "revised")
+        self.assertIsNotNone(rev_letter.audit_avant)
+        self.assertIn("[Nom entreprise]", rev_letter.audit_avant.zones_a_remplir_oubliees)
+
+    def test_robots_permission_caches_and_reads_crawl_delay(self) -> None:
+        from cache_http import check_robots_permission
+
+        session = MagicMock()
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.text = "User-agent: *\nCrawl-delay: 5\nDisallow: /private/\n"
+        session.get.return_value = resp
+        session._robots_cache = {}
+
+        ok1, d1 = check_robots_permission(session, "https://example.org", "https://example.org/jobs/1", default_delay=2.0)
+        ok2, d2 = check_robots_permission(session, "https://example.org", "https://example.org/private/secret", default_delay=2.0)
+        self.assertTrue(ok1)
+        self.assertEqual(d1, 5.0)
+        self.assertFalse(ok2)
+        self.assertEqual(d2, 5.0)
+        # /robots.txt n'est interrogé qu'une seule fois grâce au cache de session
+        self.assertEqual(session.get.call_count, 1)
+
+    def test_vue_web_sorting_accents_doublons_and_tailor_api(self) -> None:
+        from http.server import ThreadingHTTPServer
+        import threading
+        import urllib.error
+        import urllib.request
+        from pipeline import consolidate_data_directory
+        from vue_web import create_web_handler
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            (d_dir / "offres_guichet_emplois.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ge-10",
+                            "source_id": "10",
+                            "source": "guichet-emplois",
+                            "source_partenaire": "Talent.com",
+                            "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/10",
+                            "titre": "Développeur Senior Java",
+                            "entreprise": "Banque Alpha",
+                            "lieu": "Montréal (QC)",
+                            "modalite": "Hybride",
+                            "date_publication": "2026-12-01",
+                            "description": "Développement Java Spring Boot avec 8 ans d'expérience requise.",
+                        },
+                        {
+                            "id": "ge-20",
+                            "source_id": "20",
+                            "source": "guichet-emplois",
+                            "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/20",
+                            "titre": "Stagiaire Développeur Python",
+                            "entreprise": "Studio Boréal",
+                            "lieu": "Québec (QC)",
+                            "modalite": "Hybride",
+                            "date_publication": "2026-12-02",
+                            "description": "Stage étudiant au DEC informatique en Python, FastAPI et SQL à Québec.",
+                        },
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            consolidate_data_directory(d_dir)
+
+            handler = create_web_handler(data_dir=d_dir, cache_dir=c_dir, project_dir=Path(__file__).parent)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                # 1. Recherche insensible aux accents + tri DEC croissant/décroissant
+                res_q = json.loads(urllib.request.urlopen(f"{base}/api/offers?q=quebec&sort=dec").read().decode("utf-8"))
+                self.assertEqual(res_q["total_matching"], 1)
+                self.assertEqual(res_q["offers"][0]["id"], "ge-20")
+
+                # 2. Tri par score DEC en ordre décroissant (ge-20 stage DEC > ge-10 senior)
+                res_all = json.loads(urllib.request.urlopen(f"{base}/api/offers?sort=dec").read().decode("utf-8"))
+                self.assertEqual([o["id"] for o in res_all["offers"]], ["ge-20", "ge-10"])
+
+                # 3. Filtre doublons=1 ne matche PAS source_partenaire sans fusion réelle
+                res_dup = json.loads(urllib.request.urlopen(f"{base}/api/offers?doublons=1").read().decode("utf-8"))
+                self.assertEqual(res_dup["total_matching"], 0)
+
+                # 4. Paramètre numérique invalide renvoie HTTP 400
+                with self.assertRaises(urllib.error.HTTPError) as http_err:
+                    urllib.request.urlopen(f"{base}/api/offers?limit=abc")
+                self.assertEqual(http_err.exception.code, 400)
+
+                # 5. Endpoint /api/tailor-application génère CV adapté + lettre personnalisée
+                req_tailor = urllib.request.Request(
+                    f"{base}/api/tailor-application",
+                    data=json.dumps(
+                        {
+                            "cv_text": "Amine Diallo\nÉtudiant DEC informatique. Compétences : Python, FastAPI, SQL.",
+                            "offer_id": "ge-20",
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                tailor_res = json.loads(urllib.request.urlopen(req_tailor).read().decode("utf-8"))
+                self.assertEqual(tailor_res["offer"]["id"], "ge-20")
+                self.assertIn("Python", tailor_res["cv_plan"]["competences_a_remonter"])
+                self.assertIn("Studio Boréal", tailor_res["tailored_letter"]["lettre_texte"])
+                self.assertGreaterEqual(len(tailor_res["match"]["raisons_score"]), 2)
+            finally:
+                server.shutdown()
+                server.server_close()
 
 
 if __name__ == "__main__":

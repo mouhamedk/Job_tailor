@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import html
+import io
 import json
 from pathlib import Path
 import re
@@ -22,6 +23,7 @@ from xml.etree import ElementTree
 from collecteurs import is_recent_and_valid_offer
 from enrichissement import (
     CNP_2021_TI_DICT,
+    TECH_PATTERNS,
     _normalize_for_match,
     _strip_accents,
     detect_ti_domain,
@@ -31,6 +33,8 @@ from enrichissement import (
 from modele import JobBankOffer
 
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MAX_DOCX_XML_BYTES = 5 * 1024 * 1024  # 5 Mo décompressés max (protection zip-bomb)
+MAX_PDF_BYTES = 10 * 1024 * 1024  # 10 Mo max
 PLACEHOLDER_RE = re.compile(r"\[[^\]\n]{2,50}\]|<[^>\n]{2,50}>|\bX{3,}\b|_{4,}|\.{5,}")
 
 SENIORITY_RANK: dict[str, int] = {
@@ -78,6 +82,8 @@ def filter_offers(
     stages_only: bool = False,
     salaire_min: Optional[float] = None,
     unite_salaire: Optional[str] = None,
+    modalite: Optional[str] = None,
+    search_query: Optional[str] = None,
     recent_only: bool = True,
 ) -> list[JobBankOffer]:
     """Filtre une liste d'offres TI hors ligne selon les critères fournis (insensible aux accents/casse)."""
@@ -91,6 +97,8 @@ def filter_offers(
     s_norm = _normalize_for_match(seniorite) if seniorite else ""
     src_norm = _normalize_for_match(source) if source else ""
     u_norm = _strip_accents(unite_salaire.lower().strip()) if unite_salaire else ""
+    mod_norm = _normalize_for_match(modalite) if modalite else ""
+    q_norm = _normalize_for_match(search_query) if search_query else ""
 
     for off in offers:
         if recent_only and not is_recent_and_valid_offer(off):
@@ -109,9 +117,27 @@ def filter_offers(
             continue
         if s_norm and s_norm not in _normalize_for_match(off.niveau_seniorite or ""):
             continue
+        if mod_norm and mod_norm not in _normalize_for_match(off.modalite or ""):
+            continue
         if t_norm:
             skills_joined = _strip_accents(" ".join(off.competences_cles or []).lower())
             if t_norm not in skills_joined:
+                continue
+        if q_norm:
+            haystack = _normalize_for_match(
+                " ".join(
+                    [
+                        off.titre or "",
+                        off.titre_employeur or "",
+                        off.entreprise or "",
+                        off.ville or "",
+                        off.region_administrative or "",
+                        " ".join(off.competences_cles or []),
+                        off.description or "",
+                    ]
+                )
+            )
+            if q_norm not in haystack:
                 continue
         if salaire_min is not None:
             if off.salaire_min is None:
@@ -173,10 +199,94 @@ class CoverLetterAuditResult:
     conseils: list[str] = field(default_factory=list)
 
 
+@dataclass
+class TailoredCVPlan:
+    """Plan concret et traçable d'adaptation d'un CV vers une offre TI précise (0 invention)."""
+
+    offer_id: str
+    offer_title: str
+    employer: str
+    score_ats: int
+    titre_suggere: str
+    accroche_suggeree: str
+    competences_a_remonter: list[str] = field(default_factory=list)
+    competences_cv_complementaires: list[str] = field(default_factory=list)
+    competences_manquantes_honnetes: list[str] = field(default_factory=list)
+    reformulations_star: list[str] = field(default_factory=list)
+    checklist_ats: list[str] = field(default_factory=list)
+    cv_adapte_markdown: str = ""
+
+
+@dataclass
+class TailoredCoverLetter:
+    """Lettre de motivation personnalisée ou révisée (Vous / Moi / Nous) ancrée dans le CV réel."""
+
+    offer_id: str
+    offer_title: str
+    employer: str
+    mode: str
+    lettre_texte: str
+    elements_cv_utilises: list[str] = field(default_factory=list)
+    alertes_honnetete: list[str] = field(default_factory=list)
+    audit_avant: Optional[CoverLetterAuditResult] = None
+    audit_apres: Optional[CoverLetterAuditResult] = None
+
+
+def extract_text_from_docx_bytes(raw_bytes: bytes) -> str:
+    """Extrait le texte d'un document Word `.docx` en bornant la taille décompressée (anti zip-bomb)."""
+    if len(raw_bytes) > MAX_PDF_BYTES:
+        raise ValueError("Le fichier .docx dépasse la taille maximale autorisée (10 Mo).")
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+            info = zf.getinfo("word/document.xml")
+            if info.file_size > MAX_DOCX_XML_BYTES:
+                raise ValueError("Contenu XML .docx trop volumineux (> 5 Mo).")
+            xml_bytes = zf.read("word/document.xml")
+            if len(xml_bytes) > MAX_DOCX_XML_BYTES:
+                raise ValueError("Contenu XML .docx trop volumineux (> 5 Mo).")
+            root = ElementTree.fromstring(xml_bytes)
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:
+        raise ValueError("Le fichier fourni n'est pas un document Word (.docx) valide.") from exc
+
+    paragraphs: list[str] = []
+    for p_node in root.iter(WORD_NS + "p"):
+        chunks: list[str] = []
+        for node in p_node.iter():
+            if node.tag == WORD_NS + "t" and node.text:
+                chunks.append(node.text)
+            elif node.tag == WORD_NS + "tab":
+                chunks.append(" ")
+            elif node.tag in (WORD_NS + "br", WORD_NS + "cr"):
+                chunks.append("\n")
+        if chunks:
+            paragraphs.append("".join(chunks))
+    return "\n".join(paragraphs).strip()
+
+
+def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
+    """Extrait le texte d'un fichier `.pdf` via `pypdf` (avec message explicite si PDF scanné)."""
+    if len(raw_bytes) > MAX_PDF_BYTES:
+        raise ValueError("Le fichier .pdf dépasse la taille maximale autorisée (10 Mo).")
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise ValueError("Bibliothèque 'pypdf' absente : exécutez 'pip install -r requirements.txt'.") from exc
+
+    try:
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        pages_txt = [(page.extract_text() or "").strip() for page in reader.pages]
+    except Exception as exc:
+        raise ValueError(f"Impossible de lire le fichier PDF : {exc}") from exc
+
+    combined = "\n\n".join(p for p in pages_txt if p).strip()
+    if not combined:
+        raise ValueError("Aucun texte extractible dans ce PDF (il s'agit peut-être d'un PDF scanné en image).")
+    return combined
+
+
 def read_cv_document(path: Path) -> str:
     """
-    Lit le texte d'un CV aux formats `.txt`, `.md`, `.docx` (Word natif via zipfile) ou `.json` (`master_profile.json`).
-    Refuse les formats binaires non supportés (ex. `.pdf`) avec un message explicite.
+    Lit le texte d'un CV ou d'une lettre aux formats `.txt`, `.md`, `.pdf`, `.docx` ou `.json`.
     """
     if not path.is_file():
         raise FileNotFoundError(f"Fichier introuvable : {path}")
@@ -194,30 +304,14 @@ def read_cv_document(path: Path) -> str:
         return json.dumps(data, ensure_ascii=False, indent=2)
 
     if suffix == ".docx":
-        try:
-            with zipfile.ZipFile(path) as zf:
-                xml_bytes = zf.read("word/document.xml")
-                root = ElementTree.fromstring(xml_bytes)
-        except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:
-            raise ValueError(f"Le fichier {path.name} n'est pas un document Word (.docx) valide.") from exc
+        return extract_text_from_docx_bytes(path.read_bytes())
 
-        paragraphs: list[str] = []
-        for p_node in root.iter(WORD_NS + "p"):
-            chunks: list[str] = []
-            for node in p_node.iter():
-                if node.tag == WORD_NS + "t" and node.text:
-                    chunks.append(node.text)
-                elif node.tag == WORD_NS + "tab":
-                    chunks.append(" ")
-                elif node.tag in (WORD_NS + "br", WORD_NS + "cr"):
-                    chunks.append("\n")
-            if chunks:
-                paragraphs.append("".join(chunks))
-        return "\n".join(paragraphs)
+    if suffix == ".pdf":
+        return extract_text_from_pdf_bytes(path.read_bytes())
 
     raise ValueError(
         f"Format '{suffix}' non pris en charge hors ligne. "
-        "Veuillez fournir votre CV en .txt, .md, .docx (Word) ou .json."
+        "Veuillez fournir votre document en .pdf, .docx, .txt, .md ou .json."
     )
 
 
@@ -497,8 +591,258 @@ def audit_cover_letter(
     )
 
 
+def _extract_candidate_header_and_evidence(cv_text: str) -> tuple[str, list[str]]:
+    """
+    Extrait prudemment l'intitulé de tête du CV (sans inventer de nom) et les lignes
+    de preuves concrètes (projets, expériences, réalisations) réellement présentes dans le CV.
+    """
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in cv_text.splitlines() if ln.strip()]
+    candidate_name = "[Votre Prénom Nom]"
+    if lines:
+        first = lines[0].strip("-•*# ")
+        words = first.split()
+        low = first.lower()
+        if 2 <= len(words) <= 4 and not any(
+            k in low for k in ("cv", "curriculum", "profil", "competence", "etudiant", "experience", "formation", "resume")
+        ) and not any(ch.isdigit() or "@" in first or ":" in first for ch in first):
+            candidate_name = first
+
+    evidence: list[str] = []
+    for ln in lines[1:]:
+        clean_ln = ln.lstrip("-•* ").strip()
+        if len(clean_ln) < 18 or len(clean_ln) > 220:
+            continue
+        if any(k in clean_ln.lower() for k in ("@", "linkedin.com", "github.com", "courriel", "téléphone", "telephone")):
+            continue
+        if re.search(r"(?:^[-•*]|\b(?:projet|développ|conception|mise en place|stage|expérience|api|base de données|réseau|support|déploiement)\b)", ln, re.I) or extract_tech_skills(clean_ln):
+            if clean_ln not in evidence:
+                evidence.append(clean_ln)
+        if len(evidence) >= 5:
+            break
+    return candidate_name, evidence
+
+
+def build_tailored_cv_plan(
+    profile: CandidateCVProfile,
+    offer: JobBankOffer,
+    match_res: Optional[OfferCVMatchResult] = None,
+) -> TailoredCVPlan:
+    """
+    Construit un plan concret d'adaptation du CV vers `offer` (0 compétence inventée) :
+    titre suggéré, accroche contextualisée, compétences du CV à remonter en tête,
+    écarts honnêtes, pistes STAR alignées sur `missions_cles` et version Markdown prête à copier.
+    """
+    m_res = match_res or match_cv_with_offer(profile, offer)
+    target_title = offer.titre_employeur or offer.titre or "Poste TI"
+    employer = offer.entreprise or "l'entreprise"
+    _, cv_evidence = _extract_candidate_header_and_evidence(profile.raw_text)
+
+    titre_suggere = f"{target_title} — {profile.niveau_etudes}"
+    if profile.cherche_stage and offer.est_stage and "stagiaire" not in target_title.lower() and "stage" not in target_title.lower():
+        titre_suggere = f"Stagiaire — {target_title} ({profile.niveau_etudes})"
+
+    top_shared = m_res.competences_communes[:6]
+    autres_cv = [s for s in profile.competences if s not in m_res.competences_communes][:8]
+    missing = list(m_res.competences_manquantes)
+
+    role_phrase = "Candidat(e) à la recherche d'un stage" if profile.cherche_stage else f"Profil {profile.niveau_seniorite}"
+    skills_phrase = (
+        f"maîtrisant {', '.join(top_shared)}"
+        if top_shared
+        else (f"compétences vérifiées : {', '.join(profile.competences[:5])}" if profile.competences else "formation en informatique")
+    )
+    accroche = (
+        f"{role_phrase} ({profile.niveau_etudes}), {skills_phrase}, "
+        f"souhaitant contribuer comme {target_title} chez {employer}."
+    )
+
+    star_suggestions: list[str] = []
+    missions = list(offer.missions_cles or [])
+    if missions:
+        for idx, mission in enumerate(missions[:3]):
+            linked_sk = extract_tech_skills(mission)
+            cand_linked = [s for s in linked_sk if s in profile.competences]
+            ev_hint = cv_evidence[idx] if idx < len(cv_evidence) else (cv_evidence[0] if cv_evidence else "un projet réalisé dans votre formation")
+            sk_txt = f" ({', '.join(cand_linked)})" if cand_linked else (f" (en mobilisant {', '.join(top_shared[:3])})" if top_shared else "")
+            star_suggestions.append(
+                f"Mission ciblée : « {mission} » -> Reliez cette attente à votre preuve réelle « {ev_hint} »{sk_txt} en précisant Contexte, Action technique et Résultat mesurable."
+            )
+    elif top_shared:
+        star_suggestions.append(
+            f"Reformulez 2 puces de projets/expériences selon le format Verbe d'action + {', '.join(top_shared[:3])} + Résultat obtenu."
+        )
+
+    checklist: list[str] = [
+        f"Placer le titre ciblé « {titre_suggere} » en haut du CV.",
+    ]
+    if top_shared:
+        checklist.append(f"Remonter ces compétences vérifiées dans la section Compétences : {', '.join(top_shared)}.")
+    if offer.modalite or offer.ville:
+        loc_txt = ", ".join(x for x in (offer.ville, offer.modalite) if x)
+        checklist.append(f"Indiquer clairement votre disponibilité ({loc_txt}).")
+    if profile.langues:
+        checklist.append(f"Conserver les langues vérifiées ({', '.join(profile.langues)}).")
+    if missing:
+        checklist.append(
+            f"Écarts à ne PAS inventer ({len(missing)}) : {', '.join(missing[:6])} — préparez une réponse honnête sur votre capacité d'apprentissage."
+        )
+
+    md_lines = [
+        f"# Plan d'adaptation CV — {target_title} ({employer})",
+        f"> Offre `[{offer.id}]` | Score ATS actuel : **{m_res.score_ats}/100** | *Règle stricte : aucune compétence ajoutée sans présence dans votre CV.*",
+        "",
+        "## 1. Titre & Accroche recommandés",
+        f"**Titre du CV :** {titre_suggere}",
+        "",
+        f"> {accroche}",
+        "",
+        "## 2. Compétences vérifiées du CV à mettre en priorité",
+        f"- **Mots-clés communs avec l'offre :** {', '.join(top_shared) if top_shared else 'Aucun mot-clé technique exact détecté — appuyez-vous sur vos projets ci-dessous.'}",
+        f"- **Autres atouts réels de votre CV :** {', '.join(autres_cv) if autres_cv else '—'}",
+        "",
+        "## 3. Écarts honnêtes (Gap Analysis — zéro invention)",
+        f"- **Absentes de votre CV :** {', '.join(missing) if missing else 'Aucune lacune technique détectée sur cette offre !'}",
+        "",
+        "## 4. Pistes de reformulation STAR (expériences & projets du CV)",
+    ]
+    for st in star_suggestions:
+        md_lines.append(f"- {st}")
+    if cv_evidence:
+        md_lines.append("")
+        md_lines.append("### Preuves extraites de votre CV à valoriser")
+        for ev in cv_evidence[:4]:
+            md_lines.append(f"- {ev}")
+    md_lines.extend(["", "## 5. Checklist avant envoi"])
+    for chk in checklist:
+        md_lines.append(f"- [ ] {chk}")
+
+    return TailoredCVPlan(
+        offer_id=offer.id,
+        offer_title=target_title,
+        employer=employer,
+        score_ats=m_res.score_ats,
+        titre_suggere=titre_suggere,
+        accroche_suggeree=accroche,
+        competences_a_remonter=top_shared,
+        competences_cv_complementaires=autres_cv,
+        competences_manquantes_honnetes=missing,
+        reformulations_star=star_suggestions,
+        checklist_ats=checklist,
+        cv_adapte_markdown="\n".join(md_lines),
+    )
+
+
+def generate_tailored_cover_letter(
+    cv_text: str,
+    offer: JobBankOffer,
+    existing_letter_text: Optional[str] = None,
+) -> TailoredCoverLetter:
+    """
+    Génère une lettre de motivation personnalisée (ou une version révisée d'un brouillon)
+    structurée selon la méthode *Vous / Moi / Nous*, ancrée exclusivement dans les faits réels
+    du CV (`cv_text`) et les attendus de `offer` (zéro compétence inventée).
+    """
+    profile = build_candidate_profile_from_text(cv_text)
+    m_res = match_cv_with_offer(profile, offer)
+    audit_avant = audit_cover_letter(existing_letter_text, offer, cv_text=cv_text) if (existing_letter_text or "").strip() else None
+    candidate_name, cv_evidence = _extract_candidate_header_and_evidence(cv_text)
+
+    display_title = offer.titre_employeur or offer.titre or "le poste"
+    employer = offer.entreprise or "votre entreprise"
+    city_label = offer.ville or offer.region_administrative or "Québec"
+
+    verified_shared = list(m_res.competences_communes)
+    verified_extra = [s for s in profile.competences if s not in verified_shared]
+    skills_to_highlight = (verified_shared[:6] or verified_extra[:6])
+
+    used_items: list[str] = [f"Niveau d'études détecté : {profile.niveau_etudes}"]
+    if skills_to_highlight:
+        used_items.append(f"Compétences vérifiées du CV citées : {', '.join(skills_to_highlight)}")
+    if cv_evidence:
+        used_items.append(f"Preuve issue du CV : {cv_evidence[0]}")
+    if profile.langues:
+        used_items.append(f"Langues vérifiées : {', '.join(profile.langues)}")
+
+    missions = list(offer.missions_cles or [])
+    mission_clause = (
+        f" notamment sur les volets suivants : « {missions[0]} »"
+        if missions
+        else f" dans le domaine {offer.domaine_ti or 'des technologies de l’information'}"
+    )
+    second_mission = (
+        f" Je suis particulièrement motivé(e) par la perspective de contribuer à « {missions[1]} »."
+        if len(missions) >= 2
+        else ""
+    )
+
+    if profile.cherche_stage or offer.est_stage:
+        parcours_intro = f"Étudiant(e) en formation {profile.niveau_etudes} et à la recherche d'un stage"
+    else:
+        parcours_intro = f"Titulaire d'une formation {profile.niveau_etudes} ({profile.niveau_seniorite})"
+
+    if skills_to_highlight:
+        skills_sentence = f"J'ai développé une maîtrise pratique de {', '.join(skills_to_highlight)}."
+    else:
+        skills_sentence = "J'ai consolidé de solides bases pratiques en développement logiciel, bases de données et infrastructure TI."
+
+    proof_sentence = (
+        f" Lors de mon parcours, j'ai notamment réalisé ce qui suit : {cv_evidence[0]}."
+        if cv_evidence
+        else ""
+    )
+    langs_sentence = (
+        f" Je maîtrise également {', '.join(profile.langues).lower()}."
+        if profile.langues
+        else ""
+    )
+
+    body_lines = [
+        f"Objet : Candidature — {display_title} ({city_label})",
+        "",
+        "Madame, Monsieur,",
+        "",
+        f"[VOUS] L'opportunité de rejoindre {employer} à titre de {display_title} ({city_label}) a immédiatement retenu mon attention. Votre offre met en avant des défis concrets qui correspondent directement aux orientations vers lesquelles je souhaite évoluer{mission_clause}.",
+        "",
+        f"[MOI] {parcours_intro}, j'ai acquis une approche rigoureuse et orientée résultats.{proof_sentence} {skills_sentence}{langs_sentence}",
+        "",
+        f"[NOUS] En intégrant votre équipe chez {employer}, je souhaite mettre ces acquis vérifiés au service de vos projets dès mon arrivée et contribuer avec sérieux à vos livrables.{second_mission} Je serais ravi(e) d'échanger avec vous lors d'une entrevue afin de vous présenter mon parcours et mes réalisations.",
+        "",
+        "Je vous remercie de l'attention portée à ma candidature et vous prie d'agréer mes salutations distinguées.",
+        "",
+        candidate_name,
+    ]
+    generated_text = "\n".join(body_lines)
+    # Nettoyage des marqueurs explicatifs [VOUS]/[MOI]/[NOUS] pour une lettre prête à envoyer
+    ready_letter = (
+        generated_text.replace("[VOUS] ", "").replace("[MOI] ", "").replace("[NOUS] ", "")
+    )
+    audit_apres = audit_cover_letter(ready_letter, offer, cv_text=cv_text)
+
+    alerts: list[str] = []
+    if m_res.competences_manquantes:
+        alerts.append(
+            f"Compétences de l'offre absentes de votre CV (volontairement non mentionnées dans la lettre) : {', '.join(m_res.competences_manquantes)}."
+        )
+    if candidate_name == "[Votre Prénom Nom]":
+        alerts.append("Ajoutez votre nom et vos coordonnées en signature si vous copiez ce texte.")
+    if audit_avant and audit_avant.zones_a_remplir_oubliees:
+        alerts.append(f"Votre brouillon contenait des zones à remplir corrigées : {', '.join(audit_avant.zones_a_remplir_oubliees)}.")
+
+    return TailoredCoverLetter(
+        offer_id=offer.id,
+        offer_title=display_title,
+        employer=employer,
+        mode="revised" if audit_avant else "generated",
+        lettre_texte=ready_letter,
+        elements_cv_utilises=used_items,
+        alertes_honnetete=alerts,
+        audit_avant=audit_avant,
+        audit_apres=audit_apres,
+    )
+
+
 # ==============================================================================
-# 5. Convertisseur vers le Format Commun de la Classe (`JobOffer` de Grégory)
+# 5. Convertisseur vers le Format Commun (`JobOffer` — 18 champs normalisés)
 # ==============================================================================
 COMMON_FORMAT_FIELDS: tuple[str, ...] = (
     "id",
@@ -601,8 +945,8 @@ def validate_common_format_records(
         if not isinstance(item["competences_cles"], list) or not all(isinstance(c, str) for c in item["competences_cles"]):
             return False, f"Entrée #{idx} ({item.get('id', '?')}) : competences_cles doit être list[str]"
 
-    models_file = gregory_models_path or (Path(__file__).resolve().parents[2] / "gregory" / "livrable3" / "models.py")
-    if models_file.is_file():
+    models_file = gregory_models_path
+    if models_file and models_file.is_file():
         import importlib.util
         import sys
 
@@ -741,6 +1085,42 @@ def format_cover_letter_audit_report(audit: CoverLetterAuditResult) -> str:
     return "\n".join(lines)
 
 
+def format_tailored_cv_plan_report(plan: TailoredCVPlan) -> str:
+    """Formate le plan concret d'adaptation CV dans le terminal."""
+    lines = [
+        "\n================================================================================",
+        f" PLAN D'ADAPTATION CV — Offre [{plan.offer_id}] {plan.offer_title} ({plan.employer})",
+        "================================================================================",
+        f" • Score ATS     : {plan.score_ats}/100",
+        f" • Titre suggéré : {plan.titre_suggere}",
+        f" • Accroche      : {plan.accroche_suggeree}",
+        f" • À remonter    : {', '.join(plan.competences_a_remonter) or 'Aucune techno commune'}",
+        f" • Écarts        : {', '.join(plan.competences_manquantes_honnetes) or 'Aucun écart détecté'}",
+    ]
+    if plan.reformulations_star:
+        lines.append("\n PISTES DE REFORMULATION STAR :")
+        for s in plan.reformulations_star:
+            lines.append(f"   -> {s}")
+    return "\n".join(lines)
+
+
+def format_tailored_cover_letter_report(letter_res: TailoredCoverLetter) -> str:
+    """Formate la proposition/révision de lettre prête à copier dans le terminal."""
+    label = "VERSION RÉVISÉE" if letter_res.mode == "revised" else "PROPOSITION PERSONNALISÉE"
+    lines = [
+        "\n================================================================================",
+        f" LETTRE DE MOTIVATION ({label}) — Offre [{letter_res.offer_id}] {letter_res.offer_title}",
+        "================================================================================",
+        letter_res.lettre_texte,
+        "\n --- TRAÇABILITÉ (ÉLÉMENTS VÉRIFIÉS DU CV UTILISÉS) ---",
+    ]
+    for item in letter_res.elements_cv_utilises:
+        lines.append(f"   ✓ {item}")
+    for al in letter_res.alertes_honnetete:
+        lines.append(f"   ⚠ {al}")
+    return "\n".join(lines)
+
+
 # ==============================================================================
 # 6. Générateur du Portail Web Interactif Autonome (`portail_ti_jobtailor.html`)
 # ==============================================================================
@@ -765,13 +1145,14 @@ def generate_interactive_html_portal(
     # Échapper `</` en `<\/` pour empêcher toute balise `</script>` de casser le bloc JSON embarqué
     safe_json = json.dumps(serialized_offers, ensure_ascii=False).replace("</", "<\\/")
     safe_cnp_dict = json.dumps(CNP_2021_TI_DICT, ensure_ascii=False)
+    safe_tech_patterns = json.dumps([[lbl, pat.pattern] for lbl, pat in TECH_PATTERNS], ensure_ascii=False).replace("</", "<\\/")
 
     html_content = f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Portail TI Québec & JobTailor — Livrable 3 (Mamadou)</title>
+  <title>JobTailor — Portail d'offres TI Québec</title>
   <style>
     :root {{
       --bg: #0f172a;
@@ -1106,10 +1487,13 @@ def generate_interactive_html_portal(
 
   <script id="offers-data" type="application/json">{safe_json}</script>
   <script id="cnp-data" type="application/json">{safe_cnp_dict}</script>
+  <script id="tech-patterns-data" type="application/json">{safe_tech_patterns}</script>
   <script>
     const OFFERS = JSON.parse(document.getElementById('offers-data').textContent);
     const CNP_DICT = JSON.parse(document.getElementById('cnp-data').textContent);
+    const TECH_REGEX_SPECS = JSON.parse(document.getElementById('tech-patterns-data').textContent);
     let activeCvSkills = new Set();
+    let lastFilteredOffers = OFFERS.slice();
 
     function norm(s) {{
       return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
@@ -1144,12 +1528,16 @@ def generate_interactive_html_portal(
     }});
 
     function extractCvSkillsFromText(text) {{
-      const n = norm(text);
+      const raw = (text || '').toString();
       const found = new Set();
-      for (const tech of allTechs.keys()) {{
-        const parts = norm(tech).split(/[\\/(),\\s]+/).filter(w => w.length >= 2);
-        if (parts.some(p => n.includes(p))) {{
-          found.add(tech);
+      for (const [label, patternSrc] of TECH_REGEX_SPECS) {{
+        try {{
+          const rx = new RegExp(patternSrc, 'i');
+          if (rx.test(raw)) {{
+            found.add(label);
+          }}
+        }} catch (_err) {{
+          // Ignore les motifs incompatibles sans faux positifs de sous-chaînes
         }}
       }}
       return found;
@@ -1205,6 +1593,7 @@ def generate_interactive_html_portal(
         return (b.score_pertinence_dec || 0) - (a.score_pertinence_dec || 0);
       }});
 
+      lastFilteredOffers = filtered.slice();
       document.getElementById('stat-count').textContent = filtered.length + ' / ' + OFFERS.length + ' offres TI';
       const listEl = document.getElementById('offers-list');
       listEl.textContent = '';
@@ -1227,7 +1616,7 @@ def generate_interactive_html_portal(
 
         const link = document.createElement('a');
         link.className = 'btn';
-        link.href = o.url;
+        link.href = /^https?:\\/\\//i.test(o.url || '') ? o.url : '#';
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = 'Voir l\\'offre (' + o.source + ')';
@@ -1441,7 +1830,7 @@ def generate_interactive_html_portal(
     document.getElementById('btn-export-csv').onclick = () => {{
       const headers = ['id','source','code_cnp','domaine_ti','titre','entreprise','ville','region_administrative','niveau_seniorite','salaire','score_pertinence_dec','competences_cles','url'];
       const rows = [headers.join(';')];
-      OFFERS.forEach(o => {{
+      lastFilteredOffers.forEach(o => {{
         const vals = headers.map(h => {{
           let v = o[h];
           if (Array.isArray(v)) v = v.join(', ');
