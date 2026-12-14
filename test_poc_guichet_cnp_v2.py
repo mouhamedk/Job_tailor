@@ -1132,6 +1132,51 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_cli_verifier_runs_after_format_commun_and_html(self) -> None:
+        import poc_guichet_cnp_v2
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            (d_dir / "offres_guichet_emplois.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ge-901",
+                            "source_id": "901",
+                            "source": "guichet-emplois",
+                            "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/901",
+                            "titre": "Développeur Python",
+                            "entreprise": "Tech Québec",
+                            "lieu": "Québec (QC)",
+                            "date_publication": "2026-11-25",
+                            "description": "Développement Python et SQL.",
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            observed: dict[str, bool] = {}
+
+            def _fake_verify(data_dir: Path):
+                observed["common_exists"] = (data_dir / "offres_format_commun.json").is_file()
+                observed["html_exists"] = (data_dir / "portail_ti_jobtailor.html").is_file()
+                return [(True, "Format commun présent")], True
+
+            with (
+                patch.object(poc_guichet_cnp_v2, "DATA_DIR", d_dir),
+                patch.object(poc_guichet_cnp_v2, "CACHE_DIR", Path(tmp) / "cache"),
+                patch.object(poc_guichet_cnp_v2, "verify_generated_dataset", side_effect=_fake_verify),
+                patch("sys.argv", ["poc_guichet_cnp_v2.py", "--consolider-data", "--format-commun", "--html", "--verifier"]),
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    poc_guichet_cnp_v2.main()
+                self.assertEqual(ctx.exception.code, 0)
+
+            self.assertTrue(observed.get("common_exists"))
+            self.assertTrue(observed.get("html_exists"))
+
 
 if __name__ == "__main__":
     unittest.main()

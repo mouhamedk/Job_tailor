@@ -154,7 +154,7 @@ def main() -> None:
     parser.add_argument("--lettre", type=str, default=None, help="Piste 4 (JobTailor) : Auditer une lettre de motivation (.txt, .md, .docx) selon la méthode Vous/Moi/Nous")
     parser.add_argument("--id-offre", type=str, default=None, help="Identifiant de l'offre ciblée pour --lettre (ex: ge-50711091, tc-999)")
     parser.add_argument("--html", action="store_true", help="Générer le portail Web interactif autonome data/portail_ti_jobtailor.html")
-    parser.add_argument("--format-commun", action="store_true", help="Exporter data/offres_format_commun.json compatible avec le modèle JobOffer (18 champs) de la classe")
+    parser.add_argument("--format-commun", action="store_true", help="Exporter data/offres_format_commun.json compatible avec le modèle JobOffer (18 champs)")
     parser.add_argument("--sortie", type=str, default="echantillon_v2.json", help="Fichier JSON de sortie")
     parser.add_argument("--purger", action="store_true", help="Supprimer d'abord TOUS les anciens résultats (data/*.json, .csv, .html) ET le cache HTTP cache/ avant de continuer")
     parser.add_argument("--garder-historique", action="store_true", help="Avec --purger, conserve data/historique-collectes.csv")
@@ -238,15 +238,6 @@ def main() -> None:
         if not (args.html or args.format_commun or args.cv or args.lettre or args.filtrer or args.verifier):
             return
 
-    if args.verifier:
-        checks, all_ok = verify_generated_dataset(DATA_DIR)
-        print("\n=== VÉRIFICATION AUTOMATIQUE DES RÉSULTATS ===")
-        for ok, label in checks:
-            print(f"  [{'PASS' if ok else 'FAIL'}] {label}")
-        print(f"  => {'TOUT EST OK' if all_ok else 'DES VÉRIFICATIONS ONT ÉCHOUÉ'} ({sum(1 for ok, _ in checks if ok)}/{len(checks)})")
-        if not (args.html or args.format_commun or args.cv or args.lettre or args.filtrer):
-            raise SystemExit(0 if all_ok else 1)
-
     has_filter_criteria = any(
         [
             args.filtrer,
@@ -303,7 +294,7 @@ def main() -> None:
         if args.format_commun:
             common_path = DATA_DIR / "offres_format_commun.json"
             export_common_format_json(filtered, common_path)
-            print(f"\n✓ Export Format Commun (18 champs JobOffer de la classe) généré : {common_path} ({len(filtered)} offres)")
+            print(f"\n✓ Export Format Commun (18 champs JobOffer) généré : {common_path} ({len(filtered)} offres)")
 
         if args.html:
             html_path = DATA_DIR / "portail_ti_jobtailor.html"
@@ -338,6 +329,16 @@ def main() -> None:
             if target_offer is not None:
                 audit_res = audit_cover_letter(letter_text, target_offer, cv_text=cv_text_loaded)
                 print(format_cover_letter_audit_report(audit_res))
+
+    if args.verifier:
+        checks, all_ok = verify_generated_dataset(DATA_DIR)
+        print("\n=== VÉRIFICATION AUTOMATIQUE DES RÉSULTATS ===")
+        for ok, label in checks:
+            print(f"  [{'PASS' if ok else 'FAIL'}] {label}")
+        print(f"  => {'TOUT EST OK' if all_ok else 'DES VÉRIFICATIONS ONT ÉCHOUÉ'} ({sum(1 for ok, _ in checks if ok)}/{len(checks)})")
+        raise SystemExit(0 if all_ok else 1)
+
+    if offline_action:
         return
 
     results = collect_all_sources(
