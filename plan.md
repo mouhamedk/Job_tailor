@@ -1,87 +1,34 @@
-# Plan Directeur — JobTailor (`Livrable 3` — Mamadou)
+# Plan Directeur — JobTailor (`420-SV2-OQ` — Mamadou)
 
-> **Rôle de ce fichier (`plan.md`) :** Suivi d'architecture et feuille de route par lots pour le projet **JobTailor**.
-
----
-
-## 1. Analyse de l'existant & Sélection des 5 Sources (Collecte 100 % Autonome + Fraîcheur 2026)
-
-Notre collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge directement et de façon **100 % autonome** les **5 plateformes** (avec lecture systématique de chaque fiche individuelle, filtre des 14 codes CNP 2021 TI `classify_cnp_2021`, filtre de fraîcheur 2026 `is_recent_and_valid_offer` et cache disque 24 h) :
-
-| # | Source | Mode d'accès autonome | Offres TI 2026 retenues (`data/`) | Hors-TI / pré-2026 filtrées |
-| :-: | --- | --- | :-: | :-: |
-| **1** | **Guichet-Emplois Canada** | 9 pages × 14 codes CNP TI (`fn21`) + **225/225 fiches RDFa/DOM** | **225** | 0 |
-| **2** | **Jobboom Québec** | 10 pages catégorie TI `_i10lfr` + **126 fiches JSON-LD** + filtre CNP & 2026 | **85** | 41 (25 hors-TI + 16 pré-2026) |
-| **3** | **Talent.com Canada** | Multi-requêtes TI QC + **114 fiches JSON-LD `@graph` + GPS** | **37** | 77 |
-| **4** | **Jobillico Québec** | Multi-requêtes TI QC + **57 fiches JSON-LD `JobPosting`** | **36** | 21 |
-| **5** | **Remotive** | API REST JSON multi-catégories TI + filtre Canada & CNP | **5** | 40 |
-
-- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **385 offres TI 2026 uniques** (**385 / 385 = 100 % avec description complète** et **385 / 385 = 100 % avec `competences_cles`**, après rejet de 179 offres (163 hors TI + 16 pré-2026) et fusion sans perte de 15 doublons intra-source et 3 doublons inter-sources).
+> **Rôle de ce fichier (`plan.md`) :** Suivi d'architecture et feuille de route par lots du projet **JobTailor** (`https://github.com/mouhamedk/Job_tailor`).
 
 ---
 
-## 2. Schéma de données unifié enrichi (`JobBankOffer` — 36 champs + Format Commun 17 champs)
+## 1. Architecture actuelle des 5 sources & pipeline
 
-Chaque offre collectée sur l'une des 5 sources est normalisée dans la `@dataclass JobBankOffer` (`None` si absent, zéro donnée inventée) :
-- **Identifiants & Traçabilité (`JobTailor_V3`) :** `id` (`ge-...`, `tc-...`, `jb-...`, `ji-...`, `rem-...`), `source_id`, `url` (nettoyée sans `;jsessionid` ni `utm_*`), `source`, `source_partenaire`, `url_partenaire` (`a#externalJobLink`), `http_status` (`200`), `content_hash` (`SHA-256` 16 hex), `date_extraction`
-- **Classification CNP 2021 TI & Domaine (`JobTailor_V3`) :** `code_cnp` (14 codes CNP 2021 TI), `cnp_title`, `domaine_ti` (`tech_backend`, `tech_frontend`, `tech_support`, `devops_cloud`, `data_ia`, `cybersecurite`), `titre`, `titre_employeur`
-- **Entreprise & Géographie (17 régions QC + GPS) :** `entreprise`, `lieu`, `ville`, `region_administrative` (17 régions administratives du Québec), `code_postal`, `province`, `pays`, `latitude`, `longitude`
-- **Conditions, Études & Séniorité :** `date_publication` (ISO `AAAA-MM-JJ` >= 2026), `date_fin`, `type_poste`, `modalite` (`Sur place`, `Hybride`, `Télétravail`), `niveau_etudes`, `experience_requise`, `niveau_seniorite` (`Étudiant / Stage`, `Junior / DEC`, `Intermédiaire`, `Senior`)
-- **Rémunération structurée :** `salaire` (texte brut), `salaire_min`, `salaire_max`, `unite_salaire` (`heure`, `année`, `mois`, `semaine`, `jour`)
-- **Qualification TI, Missions & Score DEC :** `est_stage` (`bool`), `statut_stage` (`confirmed_stage`, `possible_stage`, `not_indicated`), `competences_cles` (`list[str]` — 48 technologies/outils + repli domaine `JobTailor_V3`), `missions_cles` (`list[str]`), `score_pertinence_dec` (`0-100`), `description`
+Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 plateformes en vérifiant systématiquement `robots.txt` et les délais d'attente (`5.0 s` sur Guichet-Emplois, `2.0 s` sur les autres sources, cache disque 24 h) :
 
----
+| # | Source | Mode d'accès | Offres TI 2026 retenues (14 déc. 2026) |
+| :-: | --- | --- | :-: |
+| **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **65** |
+| **2** | **Jobboom Québec** | Pages catégorie TI `_i10lfr` + JSON-LD `JobPosting` | **69** |
+| **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **75** |
+| **4** | **Jobillico Québec** | Multi-requêtes TI QC + JSON-LD `JobPosting` | **36** |
+| **5** | **Remotive** | API REST JSON (≤ 2 requêtes / passe + cache 24 h) | **4** |
 
-## 3. Feuille de route par Lots (1 Lot = 1 Conversation = 1 Commit)
-
-### Lot 1 — Cadrage, analyse & plan directeur *(✅ Terminé)*
-- [x] Analyser les besoins de collecte multi-sources et le schéma de normalisation.
-- [x] Définir la stack (`requests` + `beautifulsoup4` dans `requirements.txt`).
-- [x] Rédiger le compte rendu manquant du Livrable 2 (`02-preuve-de-concept-scraping/compte-rendu.md`).
-- [x] Créer `plan.md` pour piloter les itérations.
-
-### Lot 2 — Collecteur 5 sources enrichi, Codes CNP TI, Tests hors ligne & Documentation *(✅ Terminé)*
-- [x] Implémenter la recherche Guichet-Emplois par **14 codes CNP TI (`fn21`)**.
-- [x] Implémenter la cascade d'enrichissement des fiches Guichet-Emplois (RDFa + DOM + bandeau + vrai titre).
-- [x] Intégrer les 4 autres sources (**Talent.com GPS**, **Jobboom TI**, **Jobillico**, **Remotive API**).
-- [x] Créer **7 tests unitaires hors ligne** (`test_poc_guichet_cnp_v2.py` + `fixtures/`).
-- [x] Générer le jeu d'essai vérifié [`echantillon_v2.json`](echantillon_v2.json) (**22 offres riches, 0 description `null`**).
-
-### Lot 3 — Cache disque local & Pagination multi-pages *(✅ Terminé)*
-- [x] Ajouter un gestionnaire de cache local sur disque (`cache/` avec TTL 24 h, ignoré par Git via `.gitignore`).
-- [x] Ajouter la pagination multi-pages (`--pages N`) sur Guichet-Emplois CNP et Jobboom TI avec déduplication inter-pages.
-- [x] Ajouter les tests unitaires hors ligne du cache et de la pagination (**10 tests OK en 0,04 s**).
-
-### Lot 4 — Collecte autonome complète (`--collecte-complete`), Enrichissement `JobTailor`, Classification CNP 5 sources, Datasets `data/*.json` & Export CSV *(✅ Terminé)*
-- [x] Étendre le filtre et la classification des 14 codes CNP TI aux 5 sources (`classify_cnp_2021`) et corriger `fsrc=16`.
-- [x] Collecter de manière 100 % autonome par notre propre système (`--collecte-complete`) toutes les pages et toutes les fiches détaillées des 5 sources vers `data/offres_*.json`, `data/offres_unifiees.json`, `data/offres_unifiees.csv` et `data/rapport_collecte.json`.
-
-### Lot 5 — Filtre de fraîcheur 2026, Filtrage hors ligne (`--filtrer`), Format Commun (`--format-commun`), Portail Web Interactif (`--html`) & Assistant Candidature JobTailor (`--cv`, `--lettre`) *(✅ Terminé)*
-- [x] **Filtre de fraîcheur 2026 (`is_recent_and_valid_offer`)** : Écarter les 16 anciennes offres Jobboom de 2023/2025 pour garantir **372 offres TI 100 % 2026 et valides**.
-- [x] **Filtrage multicritère hors ligne (`--filtrer`)** : Par ville, région administrative (17 régions QC), sous-domaine TI, code CNP 2021, technologie, séniorité, source, stages et salaire minimum.
-- [x] **Export au Format Commun (`--format-commun`)** : Générer [`data/offres_format_commun.json`](data/offres_format_commun.json) au schéma pivot `JobOffer` (18 champs).
-- [x] **Portail Web Interactif autonome (`--html`)** : Générer [`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) (zéro serveur, protection XSS `textContent`, filtres dynamiques, matching CV en direct, audit de lettre et export CSV Excel).
-- [x] **Assistant de candidature Piste 4 (`--cv` et `--lettre`)** : Lecture de CV `.txt`, `.md`, `.docx` (via `zipfile`) ou `.json`, classement des offres par **Score ATS (`/100`)** avec compétences maîtrisées vs manquantes, et audit de lettre de motivation selon la méthode *Vous / Moi / Nous* de `JobTailor_V3`.
-- [x] **Tests unitaires hors ligne étendus** : **21 tests unitaires OK en 0,20 s**.
-
-### Lot 6 — Nouveautés/disparues, règle de fusion inter-sources, format commun 18 champs & nettoyage du cache *(✅ Terminé)*
-- [x] **Nouveautés & offres disparues (`--nouveautes`, `data/historique-collectes.csv`)** : Comparaison par clé `(source, source_id)` avant écrasement de `offres_unifiees.json`, marquage `nouvelle: bool`, liste des disparues dans `rapport_collecte.json` et option `--purger --garder-historique`.
-- [x] **Règle de fusion inter-sources** : Conservation de l'offre la plus complète, comblement des champs vides uniquement, champ `doublons`, maintien des offres distinctes du même site et mention `Aussi publié sur : ...` dans les rapports.
-- [x] **Validation Format Commun (`JobOffer` 18 champs)** : Contrôle strict dans `--verifier` sur l'ensemble des champs et types (385/385 offres valides).
-- [x] **Nettoyage du cache (`--nettoyer-cache`)** : Suppression des pages disparues et expirées (> 24 h) avec affichage des pages et Mo libérés.
-- [x] **Fiabilité collecte & Vue Web (`--web`, `vue_web.py`)** : Retries réseau sur `429`/`5xx`/timeouts, correction des faux positifs de stage sur les postes Senior, et serveur Web local (`http://127.0.0.1:8000`) pour tout tester depuis le navigateur.
-- [x] **Découpage modulaire** : Séparation en petits modules (`modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `assistant_et_interface.py`, `vue_web.py`, CLI `poc_guichet_cnp_v2.py`).
-- [x] **Tests unitaires & validation complète** : **28 tests unitaires OK** + `tester_tout.ps1` et `tester_tout.ps1 -Complet` (**19/19 PASS**).
+- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **249 offres TI 2026 uniques** (**246/249 descriptions complètes**, **216/249 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
 
 ---
 
-## 4. Matrice de suivi
+## 2. Feuille de route par Lots
 
-| Lot | Description | Statut | Fichiers principaux | Tests hors ligne |
-| :-: | --- | :-: | --- | :-: |
-| **Lot 1** | Cadrage, analyse & `compte-rendu.md` L2 | ✅ Fait | `plan.md`, `02-.../compte-rendu.md` | S/O |
-| **Lot 2** | Collecteur 5 sources CNP + Fiches + Doc | ✅ Fait | `poc_guichet_cnp_v2.py`, `README.md`, `note.md`, `echantillon_v2.json` | **7 tests OK (0,01 s)** |
-| **Lot 3** | Cache disque local 24 h & Pagination | ✅ Fait | `poc_guichet_cnp_v2.py`, `test_poc_guichet_cnp_v2.py`, `.gitignore` | **10 tests OK (0,04 s)** |
-| **Lot 4** | Collecte autonome 5 sources + Enrichissement `JobTailor` + CNP + `data/*.json` | ✅ Fait | `poc_guichet_cnp_v2.py`, `data/*.json`, `data/offres_unifiees.csv`, `data/rapport_collecte.json` | **16 tests OK (0,10 s)** |
-| **Lot 5** | Fraîcheur 2026 + `--filtrer` + `--format-commun` + `--html` + `--cv` + `--lettre` | ✅ Fait | `assistant_et_interface.py`, `data/portail_ti_jobtailor.html`, `data/offres_format_commun.json` | **21 tests OK (0,20 s)** |
-| **Lot 6** | `--nouveautes`, `historique-collectes.csv`, fusion `doublons`, validation `JobOffer` (18 champs), `--nettoyer-cache`, Vue Web & découpage modulaire | ✅ Fait | `modele.py`, `cache_http.py`, `enrichissement.py`, `collecteurs/`, `pipeline.py`, `vue_web.py` | **28 tests OK (0,90 s)** |
+- **Lot 1 — Cadrage & analyse de l'existant (`jobs-insights`)** *(✅ Terminé)* : Analyse des travaux de la classe (Grégory, Kandet, Dan, Elvira, Hugo) et structuration modulaire.
+- **Lot 2 & 3 — Collecte 5 sources, cache 24 h & pagination** *(✅ Terminé)* : 14 codes CNP TI, cascade RDFa/DOM/JSON-LD, cache disque local 24 h.
+- **Lot 4 & 5 — Filtrage hors ligne, Portail HTML & Format Commun (`JobOffer` 18 champs)** *(✅ Terminé)* : Exports Excel `utf-8-sig`, portail autonome, format pivot 18 champs.
+- **Lot 6 — Nouveautés/disparues, fusion sans perte & nettoyage cache** *(✅ Terminé)* : `historique-collectes.csv`, `--nouveautes`, `--nettoyer-cache`, `--verifier`, découpage modulaire.
+- **Lot 7 — Travail de session final (14 décembre 2026) :** *(✅ Terminé)*
+  - [x] **Assainissement des données :** suppression de `CNP_DEFAULT_SKILLS` et du forçage `21222`, filtrage du bruit hors-TI/Workada multi-villes, distinction `description_complete`, rejet par défaut des offres expirées (`date_fin`), réparation des artefacts d'encodage, `regions_quebec.csv` autonome.
+  - [x] **Respect des sources :** `check_robots_permission()` avec cache de session, `Crawl-delay: 5.0 s` Guichet-Emplois, plafond Remotive `<= 2 req/passe`.
+  - [x] **Aide à la candidature (Critère 5) & `.pdf` :** `pypdf`, `build_tailored_cv_plan` et `generate_tailored_cover_letter` avec traçabilité 0 invention + export Copier/Télécharger.
+  - [x] **Refonte Application Web (`vue_web.py`) & Portail HTML :** onglets orientés candidat (`Explorer`, `Ma sélection`, `Assistant CV & Lettre`, `Nouveautés & Marché`, `Diagnostic`), pagination, favoris, fix tri `dec` / `doublons` / accents / extraction JS / export CSV filtré.
+  - [x] **Validation, Crédits, Confidentialité & Diapositives :** **35 tests unitaires OK**, **21/21 `--verifier` PASS**, collecte fraîche du 14 déc. 2026, `.gitignore` PII, `README.md`, `VALIDATION.md` et `PRESENTATION_DIAPOS.md`.

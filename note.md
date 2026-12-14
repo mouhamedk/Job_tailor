@@ -1,72 +1,44 @@
-﻿# Livrable 3 — Amélioration, Classification CNP 2021 TI, Portail Web Interactif et Assistant JobTailor (5 Plateformes Québec / Canada)
+﻿# Note technique — JobTailor (Collecte TI & Assistant de candidature)
 
-**Auteur :** Mamadou  
-**Date :** 18 novembre 2026  
-**Code, données et tests :** [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py) · [`modele.py`](modele.py) · [`cache_http.py`](cache_http.py) · [`enrichissement.py`](enrichissement.py) · [`collecteurs/`](collecteurs/__init__.py) · [`pipeline.py`](pipeline.py) · [`assistant_et_interface.py`](assistant_et_interface.py) · [`vue_web.py`](vue_web.py) · [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) · [`README.md`](README.md) · [`plan.md`](plan.md) · [`data/`](data/)
-
----
-
-## 1. Collecte autonome sur les 5 sources et jeux de données générés (`data/`)
-
-Notre collecteur ([`poc_guichet_cnp_v2.py --collecte-complete`](poc_guichet_cnp_v2.py)) parcourt **lui-même toutes les pages et télécharge chaque fiche individuelle** sur les **5 sources complémentaires** au Québec et au Canada, en appliquant le filtre des 14 codes CNP 2021 TI (`classify_cnp_2021`) et le filtre de fraîcheur 2026 (`is_recent_and_valid_offer`) :
-
-| # | Source | Fichier JSON dédié | Offres TI 2026 retenues | Descriptions complètes | `competences_cles` | Hors-TI / pré-2026 filtrées |
-| :-: | --- | --- | :-: | :-: | :-: | :-: |
-| **1** | **Guichet-Emplois Canada** | [`data/offres_guichet_emplois.json`](data/offres_guichet_emplois.json) | **225** | **225 / 225 (100 %)** | **225 / 225 (100 %)** | 0 |
-| **2** | **Jobboom Québec** | [`data/offres_jobboom.json`](data/offres_jobboom.json) | **85** | **85 / 85 (100 %)** | **85 / 85 (100 %)** | 41 (25 hors-TI + 16 pré-2026) |
-| **3** | **Talent.com Canada** | [`data/offres_talent.json`](data/offres_talent.json) | **37** | **37 / 37 (100 %)** | **37 / 37 (100 %)** | 77 |
-| **4** | **Jobillico Québec** | [`data/offres_jobillico.json`](data/offres_jobillico.json) | **36** | **36 / 36 (100 %)** | **36 / 36 (100 %)** | 21 |
-| **5** | **Remotive** | [`data/offres_remotive.json`](data/offres_remotive.json) | **5** | **5 / 5 (100 %)** | **5 / 5 (100 %)** | 40 |
-
-- **Jeu global unifié :** [`data/offres_unifiees.json`](data/offres_unifiees.json) et [`data/offres_unifiees.csv`](data/offres_unifiees.csv) (`utf-8-sig`, séparateur `;`) rassemblent **385 offres TI 2026 réelles uniques** (**100 % collectées par notre système**, **385 / 385 avec description complète et compétences clés**, après fusion sans perte de 15 doublons intra-source et 3 doublons inter-sources avec champ `doublons` et suivi `nouvelle` + `data/historique-collectes.csv`).
-- **Format commun (`JobOffer` — 18 champs) :** [`data/offres_format_commun.json`](data/offres_format_commun.json) exporte les 385 offres dans le schéma pivot normalisé à 18 champs, validé automatiquement par `--verifier`.
-- **Vue Web interactive (`--web` / [`vue_web.py`](vue_web.py)) & Portail autonome (`--html`) :** [`vue_web.py`](vue_web.py) démarre un serveur local Python stdlib pour tout tester dans le navigateur (`--verifier`, tests unitaires, filtres, nouveautés/disparues, matching CV/ATS, audit lettre, consolidation, nettoyage du cache, purge et collecte), en complément du fichier autonome [`data/portail_ti_jobtailor.html`](data/portail_ti_jobtailor.html) (385 offres).
-- **Rapport statistique :** [`data/rapport_collecte.json`](data/rapport_collecte.json) détaille la répartition par code CNP, sous-domaine TI, région administrative du Québec, niveau de séniorité et top 30 des technologies.
+**Auteur :** Mamadou (`mouhamedk`)  
+**Date de mise à jour :** 14 décembre 2026  
+**Code, données et tests :** [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py) · [`modele.py`](modele.py) · [`cache_http.py`](cache_http.py) · [`enrichissement.py`](enrichissement.py) · [`collecteurs/`](collecteurs/__init__.py) · [`pipeline.py`](pipeline.py) · [`assistant_et_interface.py`](assistant_et_interface.py) · [`vue_web.py`](vue_web.py) · [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) · [`README.md`](README.md) · [`VALIDATION.md`](VALIDATION.md)
 
 ---
 
-## 2. Architecture fonctionnelle (`JobTailor`)
+## 1. Résultats mesurés sur la collecte du 14 décembre 2026
 
-| Brique | Rôle dans le système autonome |
-| --- | --- |
-| **Classification CNP 2021 TI & Enrichissement** | `classify_cnp_2021` (14 codes TI sur 5 sources), `domaine_ti` (6 sous-domaines), 48 technologies/outils TI, 17 régions QC, `score_pertinence_dec` (`0-100`) |
-| **Extraction multi-niveaux & Fraîcheur 2026** | Cascade RDFa/DOM/JSON-LD garantissant **100 % de descriptions non vides**, `normalize_job_url`, `content_hash` SHA-256 et `is_recent_and_valid_offer` |
-| **Assistant Candidature & Format Commun** | Matching CV (`.txt`, `.md`, `.docx`, `.json`) par Score ATS (`/100`), audit lettre *Vous / Moi / Nous* (`--lettre`), export `--format-commun` (18 champs `JobOffer`) |
-| **Vue Web & Portail autonome** | Serveur local Python stdlib (`vue_web.py` / `--web`) + portail HTML autonome XSS-safe (`data/portail_ti_jobtailor.html`) |
-
----
-
-## 3. Commandes de vérification
-
-```powershell
-pip install -r requirements.txt
-
-# 1. Exécuter les 28 tests unitaires 100 % hors ligne (0,90 s)
-python -m unittest discover -s . -p "test_*.py" -v
-
-# 2. Exécuter la collecte autonome complète par notre système sur les 5 plateformes (avec cache disque 24 h)
-python poc_guichet_cnp_v2.py --collecte-complete
-
-# 3. Consolider hors ligne + générer le Portail Web HTML + exporter au Format Commun
-python poc_guichet_cnp_v2.py --consolider-data --html --format-commun
-
-# 4. Tester le filtrage hors ligne, l'appariement CV (--cv) et l'audit de lettre (--lettre)
-python poc_guichet_cnp_v2.py --filtrer --region Capitale-Nationale --techno Python
-python poc_guichet_cnp_v2.py --cv cv_etudiant_dec_exemple.txt --lettre lettre_motivation_exemple.txt --top 5
-```
+| Source | Retenues | Descriptions complètes | Respect `robots.txt` & délai |
+| --- | :-: | :-: | --- |
+| **Talent.com Canada** | **75** | 75 / 75 (100 %) | `robots.txt` autorisé · délai HTTP `2.0 s` |
+| **Jobboom Québec** | **69** | 69 / 69 (100 %) | `robots.txt` autorisé · délai HTTP `2.0 s` |
+| **Guichet-Emplois Canada** | **65** | 62 / 65 (direct `fsrc=16` + 3 résumés partenaires) | `robots.txt` autorisé · `Crawl-delay: 5.0 s` |
+| **Jobillico Québec** | **36** | 36 / 36 (100 %) | `robots.txt` autorisé · délai HTTP `2.0 s` |
+| **Remotive API** | **4** | 4 / 4 (100 %) | `robots.txt` autorisé · **2 req HTTP** (plafond 4/j) |
+| **Total unifié (`data/offres_unifiees.json`)** | **249** | **246 / 249 (98,8 %)** | 7 doublons inter-sources fusionnés · 0 doublon résiduel |
 
 ---
 
-## 4. Synthèse quantitative Avant / Après (Livrable 2 vs Livrable 3 Final)
+## 2. Assainissement & évolutions critiques réalisées (J-2 avant présentation)
 
-| Indicateur | Livrable 2 (v1) | Livrable 3 (Lot 2-3) | Livrable 3 Final (Lot 4 + Pistes 3 & 4) |
-| --- | :-: | :-: | :-: |
-| **Sources actives collectées par le script** | 4 (schémas séparés) | 5 | **5 sources (1 JSON dédié/source + unifié + format commun)** |
-| **Offres TI 2026 uniques collectées** | 10 | 22 | **385 offres TI 2026 uniques (`data/offres_unifiees.json`)** |
-| **Offres avec description complète** | Partielle | 22 / 22 | **385 / 385 (100 %)** |
-| **Offres avec `competences_cles`** | 0 | 18 / 22 | **385 / 385 (100 % — 48 technos + repli CNP)** |
-| **Offres hors TI ou pré-2026 filtrées** | 0 | 0 | **179 offres rejetées (163 hors-TI + 16 pré-2026, 0 faux positif)** |
-| **Classification 14 codes CNP 2021** | 0 | 1 source | **5 / 5 sources (100 % des 385 offres)** |
-| **Champs par offre (`JobBankOffer`)** | 10 | 21 | **38 champs (`doublons`, `nouvelle`) + export `JobOffer` (18 champs communs validés)** |
-| **Interfaces & Assistant Candidature** | Aucun | CLI collecte | **`--web` (`vue_web.py`), `--filtrer`, `--nouveautes`, `--nettoyer-cache`, `--html`, `--cv`, `--lettre`, `--verifier`** |
-| **Tests unitaires hors ligne** | 0 | 10 (`0,04 s`) | **28 tests (`OK` en `0,90 s`)** |
+1. **Suppression totale de l'invention de compétences (`CNP_DEFAULT_SKILLS`) et du forçage `21222` :**
+   - `216 / 249` offres ont des technologies explicitement extraites du texte ; `33 / 249` restent honnêtement avec `competences_cles = []`.
+   - Les annonces hors-TI détournées (ex. montage vidéo, design graphique, e-commerce, CAO) sont rejetées via `SOFT_NON_TI_TITLE_EXCLUSIONS` et `is_ti_coherent_title`.
+   - Priorité aux employeurs directs Guichet-Emplois (`fsrc=16`) + regroupement des rediffusions partenaires multi-villes répétées : les campagnes multi-villes Workada sont passées de `218 / 225` (30 nov.) à **1** seule offre TI vérifiée.
+2. **Intégrité temporelle & encodage :**
+   - `is_recent_and_valid_offer` rejette par défaut toute annonce pré-2026 ou dont `date_fin < aujourd'hui` (`0` offre expirée au `2026-12-14`).
+   - `_clean_text` répare les apostrophes/puces cassées (`?`, `\ufffd`) : **0 artefact critique restant**.
+3. **Aide concrète à la candidature (Critère 5) & support `.pdf` :**
+   - Ajout de `pypdf` dans [`requirements.txt`](requirements.txt) (support `.pdf`, `.docx`, `.txt`, `.md`, `.json`).
+   - Génération d'un **plan d'adaptation du CV** (`build_tailored_cv_plan`) et d'une **lettre personnalisée / révisée** *Vous / Moi / Nous* (`generate_tailored_cover_letter`), avec traçabilité stricte des faits du CV et export **Copier / Télécharger**.
+4. **Refonte Application Web (`vue_web.py`) & correctifs Portail HTML :**
+   - Ouverture sur `1. Explorer les offres`, ajout de `2. Ma sélection (favoris)`, pagination, filtres `modalité`/`salaire min`, tri `dec` effectif, filtre `doublons` exact, recherche insensible aux accents, bouton *Préparer ma candidature*, gestion d'erreurs HTTP/UI, logs thread-safe.
+   - Portail statique (`data/portail_ti_jobtailor.html`) : matching CV par vraies expressions régulières `TECH_PATTERNS` et export CSV sur la sélection filtrée.
+
+---
+
+## 3. Vérification & tests
+
+- **`python -m unittest discover -s . -p "test_*.py"` :** **35/35 tests OK** (`~1,5 s`).
+- **`python poc_guichet_cnp_v2.py --verifier` :** **21/21 PASS** sur les `249` offres.
+- **`.\tester_tout.ps1` :** **5/5 étapes validées**.
