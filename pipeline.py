@@ -39,6 +39,7 @@ from collecteurs import (
     parse_jobillico_listing_html,
     parse_json_ld_job_posting,
     parse_remotive_job_item,
+    parse_search_results_html,
     parse_talent_job_detail_html,
     parse_talent_search_json_ld,
     split_recent_offers,
