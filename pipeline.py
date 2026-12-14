@@ -17,12 +17,12 @@ from __future__ import annotations
 from collections import Counter
 import csv
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
 import shutil
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import quote, quote_plus
 
 import requests
@@ -48,7 +48,10 @@ from enrichissement import (
     CNP_2021_TI_DICT,
     _normalize_for_match,
     classify_cnp_2021,
+    count_broken_punctuation,
     enrich_offer_metadata,
+    has_full_description,
+    is_ti_coherent_title,
     normalize_job_url,
     parse_iso_date,
 )
@@ -290,6 +293,46 @@ def unify_and_deduplicate_offers(
     return unified, stats
 
 
+def collapse_multicity_partner_stubs(offers: list[JobBankOffer]) -> tuple[list[JobBankOffer], int]:
+    """
+    Regroupe les rediffusions multi-villes d'un même employeur partenaire sur Guichet-Emplois
+    lorsqu'elles ne fournissent qu'un court bandeau résumé sans vraie description (ex. campagnes Workada).
+    Préserve intactes les offres distinctes disposant d'une description complète.
+    """
+    kept: list[JobBankOffer] = []
+    seen_stubs: dict[tuple[str, str], JobBankOffer] = {}
+    collapsed = 0
+
+    for off in offers:
+        is_partner_stub = (
+            off.source == "guichet-emplois"
+            and bool(off.source_partenaire)
+            and (off.source_partenaire or "").strip().lower() != "guichet-emplois"
+            and not off.description_complete
+        )
+        if not is_partner_stub:
+            kept.append(off)
+            continue
+
+        comp_k = _normalize_company_for_dedup(off.entreprise)
+        title_k = _normalize_title_for_dedup(off)
+        if not comp_k or len(title_k) < 4:
+            kept.append(off)
+            continue
+
+        key = (comp_k, title_k)
+        if key not in seen_stubs:
+            seen_stubs[key] = off
+            kept.append(off)
+        else:
+            collapsed += 1
+            rep = seen_stubs[key]
+            if off.id and off.id not in rep.doublons:
+                rep.doublons.append(off.id)
+
+    return kept, collapsed
+
+
 # ==============================================================================
 # 2. Exports CSV, Rapport & Suivi des nouveautés / historique
 # ==============================================================================
@@ -308,7 +351,8 @@ def export_offers_to_csv(
         "type_poste", "modalite", "niveau_etudes", "experience_requise", "niveau_seniorite",
         "salaire", "salaire_min", "salaire_max", "unite_salaire", "est_stage", "statut_stage",
         "score_pertinence_dec", "competences_cles", "missions_cles", "url", "url_partenaire",
-        "doublons", "nouvelle", "http_status", "content_hash", "date_extraction", "description",
+        "doublons", "nouvelle", "origine_cnp", "description_complete", "http_status",
+        "content_hash", "date_extraction", "description",
     ]
 
     with output_path.open("w", newline="", encoding=encoding) as f:
@@ -355,6 +399,8 @@ def export_offers_to_csv(
                     "url_partenaire": off.url_partenaire or "",
                     "doublons": ", ".join(off.doublons or []),
                     "nouvelle": "True" if off.nouvelle else "False",
+                    "origine_cnp": off.origine_cnp or "",
+                    "description_complete": "True" if off.description_complete else "False",
                     "http_status": off.http_status,
                     "content_hash": off.content_hash or "",
                     "date_extraction": off.date_extraction,
@@ -369,6 +415,7 @@ def build_collection_report(
     per_source_counts: dict[str, dict[str, int]],
     dedup_stats: dict[str, int],
     unified_offers: list[JobBankOffer],
+    respect_sources: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """Construit le rapport statistique complet `data/rapport_collecte.json`."""
     by_source = Counter(o.source for o in unified_offers)
@@ -378,6 +425,7 @@ def build_collection_report(
     by_seniority = Counter(o.niveau_seniorite or "Intermédiaire" for o in unified_offers)
     by_stage = Counter(o.statut_stage for o in unified_offers)
     by_modalite = Counter(o.modalite or "Non spécifié" for o in unified_offers)
+    by_origin = Counter(o.origine_cnp or "non_specifie" for o in unified_offers)
 
     tech_counter: Counter[str] = Counter()
     for o in unified_offers:
@@ -393,9 +441,14 @@ def build_collection_report(
         if o.doublons
     ][:10]
 
-    return {
+    full_desc_count = sum(1 for o in unified_offers if o.description_complete and has_full_description(o.description))
+    summary_only_count = sum(1 for o in unified_offers if o.description and not (o.description_complete and has_full_description(o.description)))
+    with_skills_count = sum(1 for o in unified_offers if o.competences_cles)
+    broken_punct_count = sum(count_broken_punctuation(o.description) for o in unified_offers)
+
+    rep_dict: dict[str, Any] = {
         "date_generation": datetime.now(timezone.utc).isoformat(),
-        "auteur": "Mamadou (Livrable 3 - Lot 4 final)",
+        "auteur": "Mamadou — JobTailor",
         "total_offres_unifiees_ti": len(unified_offers),
         "deduplication": dedup_stats,
         "doublons_exemples": merged_examples,
@@ -407,12 +460,21 @@ def build_collection_report(
         "repartition_niveaux_seniorite": dict(by_seniority.most_common()),
         "repartition_statuts_stage": dict(by_stage.most_common()),
         "repartition_modalites": dict(by_modalite.most_common()),
+        "origines_code_cnp": dict(by_origin.most_common()),
         "top_technologies_ti": dict(tech_counter.most_common(30)),
         "score_pertinence_dec_moyen": avg_dec_score,
         "offres_avec_coordonnees_gps": sum(1 for o in unified_offers if o.latitude is not None and o.longitude is not None),
         "offres_avec_salaire_chiffre": sum(1 for o in unified_offers if o.salaire_min is not None),
-        "offres_avec_description_complete": sum(1 for o in unified_offers if o.description),
+        "offres_avec_description_non_vide": sum(1 for o in unified_offers if o.description),
+        "offres_avec_description_complete": full_desc_count,
+        "offres_resume_partenaire_seul": summary_only_count,
+        "offres_avec_competences_detectees": with_skills_count,
+        "offres_sans_competence_detectee": len(unified_offers) - with_skills_count,
+        "artefacts_encodage_restants": broken_punct_count,
     }
+    if respect_sources is not None:
+        rep_dict["respect_sources"] = respect_sources
+    return rep_dict
 
 
 def load_previous_unified_offers(data_dir: Path = DATA_DIR) -> Optional[list[dict[str, Any]]]:
@@ -516,6 +578,7 @@ def save_unified_outputs(
     unified: list[JobBankOffer],
     per_source_counts: dict[str, dict[str, int]],
     dedup_stats: dict[str, int],
+    respect_sources: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """
     Compare avec l'ancien `offres_unifiees.json`, écrit `offres_unifiees.json`, `.csv`,
@@ -530,7 +593,7 @@ def save_unified_outputs(
         encoding="utf-8",
     )
     export_offers_to_csv(unified, data_dir / "offres_unifiees.csv")
-    report = build_collection_report(per_source_counts, dedup_stats, unified)
+    report = build_collection_report(per_source_counts, dedup_stats, unified, respect_sources=respect_sources)
     if changes is not None:
         report["changements_depuis_precedente"] = changes
     (data_dir / "rapport_collecte.json").write_text(
@@ -607,7 +670,8 @@ def collect_all_sources(
     all_offers: list[JobBankOffer] = []
 
     first_url = build_cnp_search_url(province="QC", student_only=student_only, keyword=keyword, page=1)
-    allowed, _ = check_robots_permission(session, GUICHET_BASE_URL, first_url, default_delay=DEFAULT_CRAWL_DELAY)
+    allowed, ge_robots_delay = check_robots_permission(session, GUICHET_BASE_URL, first_url, default_delay=DEFAULT_CRAWL_DELAY)
+    ge_effective_delay = max(delay, ge_robots_delay, DEFAULT_CRAWL_DELAY)
     if allowed:
         try:
             ge_offers = collect_guichet_paginated_offers(
@@ -616,19 +680,24 @@ def collect_all_sources(
                 province="QC",
                 student_only=student_only,
                 keyword=keyword,
-                delay=delay,
+                delay=ge_effective_delay,
             )
             print(f"  -> {len(ge_offers)} offres TI détectées sur {max(1, pages)} page(s) CNP. Enrichissement de {guichet_limit} fiches...")
             for idx, off in enumerate(ge_offers[:guichet_limit], start=1):
+                u_ok, _ = check_robots_permission(session, GUICHET_BASE_URL, off.url, default_delay=ge_effective_delay)
+                if not u_ok:
+                    continue
                 try:
                     detail_html, from_cache = get_cached_or_fetch(
                         session,
                         off.url,
                         cache_dir=cache_dir,
-                        delay=delay,
+                        delay=0.0 if (use_cache and from_cache_check(off.url, cache_dir)) else ge_effective_delay,
                         use_cache=use_cache,
                     )
                     parse_job_detail_html(detail_html, off, student_filter=student_only)
+                    if not is_ti_coherent_title(off.titre_employeur or off.titre, off.description):
+                        continue
                     tag = "CACHE" if from_cache else "HTTP"
                     print(
                         f"  ✓ ({idx}/{guichet_limit}) [ge|{tag}|CNP:{off.code_cnp}] "
@@ -795,8 +864,11 @@ def consolidate_data_directory(data_dir: Path = DATA_DIR) -> dict[str, Any]:
                 longitude=item.get("longitude"),
                 http_status=int(item.get("http_status") or 200),
                 description=item.get("description"),
+                origine_cnp=item.get("origine_cnp"),
+                description_complete=bool(item.get("description_complete", False)),
                 date_extraction=item.get("date_extraction") or datetime.now(timezone.utc).isoformat(),
             )
+            enrich_offer_metadata(off)
             cnp_res = classify_cnp_2021(
                 off.titre_employeur or off.titre,
                 off.description,
@@ -804,30 +876,42 @@ def consolidate_data_directory(data_dir: Path = DATA_DIR) -> dict[str, Any]:
                 off.competences_cles,
                 source=src_name,
             )
-            if cnp_res is None:
+            coherent = (
+                (cnp_res is not None)
+                or (off.origine_cnp == "officiel" and off.code_cnp in CNP_2021_TI_DICT and is_ti_coherent_title(off.titre_employeur or off.titre, off.description))
+            )
+            if not coherent or not is_ti_coherent_title(off.titre_employeur or off.titre, off.description):
                 rejected += 1
                 continue
             if not is_recent_and_valid_offer(off):
                 rejected_old += 1
                 continue
-            off.code_cnp = cnp_res[0]
-            if not off.cnp_title:
+            if cnp_res and not off.code_cnp:
+                off.code_cnp = cnp_res[0]
+            if cnp_res and not off.cnp_title:
                 off.cnp_title = cnp_res[1]
-            enrich_offer_metadata(off)
             src_retained_offers.append(off)
-            all_offers.append(off)
             retained += 1
 
+        multicity_collapsed = 0
+        if src_name == "guichet-emplois":
+            src_retained_offers, multicity_collapsed = collapse_multicity_partner_stubs(src_retained_offers)
+            retained = len(src_retained_offers)
+
+        all_offers.extend(src_retained_offers)
         fpath.write_text(
             json.dumps([asdict(o) for o in src_retained_offers], indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-        per_source_counts[src_name] = {
+        src_stats: dict[str, int] = {
             "brutes_lues": len(raw_items),
             "retenues_ti_cnp": retained,
             "rejetees_hors_ti": rejected,
-            "rejetees_pre_2026": rejected_old,
+            "rejetees_pre_2026_ou_expirees": rejected_old,
         }
+        if multicity_collapsed:
+            src_stats["campagnes_multivilles_regroupees"] = multicity_collapsed
+        per_source_counts[src_name] = src_stats
 
     unified, dedup_stats = unify_and_deduplicate_offers(all_offers)
     return save_unified_outputs(data_dir, unified, per_source_counts, dedup_stats)
@@ -836,15 +920,22 @@ def consolidate_data_directory(data_dir: Path = DATA_DIR) -> dict[str, Any]:
 def run_autonomous_full_collection(
     data_dir: Path = DATA_DIR,
     cache_dir: Path = CACHE_DIR,
-    guichet_pages: int = 9,
+    guichet_pages: int = 5,
     jobboom_pages: int = 10,
-    delay: float = 0.25,
+    delay: float = 1.5,
     use_cache: bool = True,
+    log_callback: Optional[Callable[[str], None]] = None,
 ) -> dict[str, Any]:
     """
-    Exécute la collecte autonome complète sur les 5 plateformes (avec cache disque 24 h),
-    filtre par CNP TI et fraîcheur 2026, déduplique et enregistre toutes les sorties sous `data/`.
+    Exécute la collecte autonome complète sur les 5 plateformes (avec respect `robots.txt` +
+    délais conformes et cache disque 24 h), filtre le bruit hors-TI/expiré, déduplique et enregistre
+    toutes les sorties sous `data/`.
     """
+    def _log(msg: str) -> None:
+        print(msg)
+        if log_callback is not None:
+            log_callback(msg)
+
     session = requests.Session()
     session.headers.update(
         {
@@ -857,100 +948,177 @@ def run_autonomous_full_collection(
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     per_source_counts: dict[str, dict[str, int]] = {}
+    respect_sources: dict[str, dict[str, Any]] = {}
     total_intra_merged = 0
 
     # 1. Guichet-Emplois Canada
-    print("\n==================================================================")
-    print(" [1/5] Collecte autonome Guichet-Emplois Canada (14 codes CNP TI)")
-    print("==================================================================")
+    _log("\n==================================================================")
+    _log(" [1/5] Collecte autonome Guichet-Emplois Canada (14 codes CNP TI)")
+    _log("==================================================================")
+    ge_probe = build_cnp_search_url(province="QC", page=1)
+    ge_allowed, ge_robots_delay = check_robots_permission(session, GUICHET_BASE_URL, ge_probe, default_delay=DEFAULT_CRAWL_DELAY)
+    ge_http_delay = max(delay, ge_robots_delay, DEFAULT_CRAWL_DELAY)
+    _log(f"  robots.txt Guichet-Emplois : autorisé={ge_allowed} | délai HTTP appliqué={ge_http_delay:.1f}s")
+    ge_http_req = 0
+    ge_cache_hits = 0
+
     ge_cards: list[JobBankOffer] = []
     seen_ge_ids: set[str] = set()
-    ge_search_delay = max(delay, 1.0)
-    ge_detail_delay = max(delay, 0.35)
-    for page_num in range(1, max(1, guichet_pages) + 1):
-        page_url = build_cnp_search_url(province="QC", page=page_num)
-        try:
-            page_html, _ = get_cached_or_fetch(
-                session,
-                page_url,
-                cache_dir=cache_dir,
-                delay=0.0 if (use_cache and from_cache_check(page_url, cache_dir)) else ge_search_delay,
-                use_cache=use_cache,
-            )
-            page_offers = parse_search_results_html(page_html)
-            if not page_offers:
-                if page_num == 1:
-                    print("  ! Alerte Guichet-Emplois : 0 carte détectée sur la page 1 (vérifiez la réponse du serveur).")
+    if ge_allowed:
+        direct_pages = max(1, guichet_pages - 1) if guichet_pages >= 2 else 1
+        search_plan = [(True, p) for p in range(1, direct_pages + 1)]
+        if guichet_pages >= 2:
+            search_plan.append((False, 1))
+        for direct_flag, page_num in search_plan:
+            page_url = build_cnp_search_url(province="QC", page=page_num, guichet_direct_only=direct_flag)
+            page_ok, _ = check_robots_permission(session, GUICHET_BASE_URL, page_url, default_delay=ge_http_delay)
+            if not page_ok:
                 break
-            new_on_page = 0
-            for off in page_offers:
-                if off.id not in seen_ge_ids:
-                    seen_ge_ids.add(off.id)
-                    ge_cards.append(off)
-                    new_on_page += 1
-            print(f"  -> Page {page_num} : {len(page_offers)} cartes lues ({new_on_page} nouvelles, total: {len(ge_cards)})")
-            if new_on_page == 0:
-                break
-        except requests.RequestException as exc:
-            print(f"  ! Erreur page {page_num} Guichet-Emplois : {exc}")
-            break
+            try:
+                cached_hit = use_cache and from_cache_check(page_url, cache_dir)
+                page_html, from_cache = get_cached_or_fetch(
+                    session,
+                    page_url,
+                    cache_dir=cache_dir,
+                    delay=0.0 if cached_hit else ge_http_delay,
+                    use_cache=use_cache,
+                )
+                if from_cache:
+                    ge_cache_hits += 1
+                else:
+                    ge_http_req += 1
+                page_offers = parse_search_results_html(page_html)
+                if not page_offers:
+                    if page_num == 1 and direct_flag:
+                        _log("  ! Alerte Guichet-Emplois : 0 carte détectée sur la page 1.")
+                    continue
+                new_on_page = 0
+                for off in page_offers:
+                    if off.id not in seen_ge_ids:
+                        seen_ge_ids.add(off.id)
+                        ge_cards.append(off)
+                        new_on_page += 1
+                tag_src = "direct fsrc=16" if direct_flag else "partenaires inclus"
+                _log(f"  -> Page {page_num} ({tag_src}) : {len(page_offers)} cartes ({new_on_page} nouvelles, total: {len(ge_cards)})")
+            except requests.RequestException as exc:
+                _log(f"  ! Erreur page {page_num} Guichet-Emplois : {exc}")
+                continue
 
     ge_enriched: list[JobBankOffer] = []
+    ge_rejected = 0
     for idx, off in enumerate(ge_cards, start=1):
+        detail_ok, _ = check_robots_permission(session, GUICHET_BASE_URL, off.url, default_delay=ge_http_delay)
+        if not detail_ok:
+            continue
         try:
+            cached_hit = use_cache and from_cache_check(off.url, cache_dir)
             detail_html, from_cache = get_cached_or_fetch(
                 session,
                 off.url,
                 cache_dir=cache_dir,
-                delay=0.0 if (use_cache and from_cache_check(off.url, cache_dir)) else ge_detail_delay,
+                delay=0.0 if cached_hit else ge_http_delay,
                 use_cache=use_cache,
             )
+            if from_cache:
+                ge_cache_hits += 1
+            else:
+                ge_http_req += 1
             parse_job_detail_html(detail_html, off)
-            ge_enriched.append(off)
-            if idx % 25 == 0 or idx == len(ge_cards):
+            cnp_check = classify_cnp_2021(
+                off.titre_employeur or off.titre,
+                off.description,
+                off.cnp_title,
+                off.competences_cles,
+                source="guichet-emplois",
+            )
+            coherent = (
+                (cnp_check is not None)
+                or (off.origine_cnp == "officiel" and off.code_cnp in CNP_2021_TI_DICT and is_ti_coherent_title(off.titre_employeur or off.titre, off.description))
+            )
+            if not coherent or not is_ti_coherent_title(off.titre_employeur or off.titre, off.description):
+                ge_rejected += 1
+            else:
+                ge_enriched.append(off)
+            if idx % 20 == 0 or idx == len(ge_cards):
                 tag = "CACHE" if from_cache else "HTTP"
-                print(f"  ✓ Fiches Guichet-Emplois enrichies : {idx}/{len(ge_cards)} (dernière [{tag}] : {off.id})")
+                _log(f"  ✓ Fiches Guichet-Emplois traitées : {idx}/{len(ge_cards)} [{tag}] (retenues: {len(ge_enriched)}, hors-TI rejetées: {ge_rejected})")
         except requests.RequestException as exc:
-            print(f"  ! Erreur fiche {off.url} : {exc}")
-            enrich_offer_metadata(off)
-            ge_enriched.append(off)
+            _log(f"  ! Erreur fiche {off.url} : {exc}")
 
     ge_dedup, ge_dstats = unify_and_deduplicate_offers(ge_enriched)
     total_intra_merged += ge_dstats["doublons_intra_fusionnes"]
+    ge_dedup, ge_multicity = collapse_multicity_partner_stubs(ge_dedup)
     ge_dedup, ge_old = split_recent_offers(ge_dedup)
+    respect_sources["guichet-emplois"] = {
+        "robots_autorise": ge_allowed,
+        "delai_http_s": ge_http_delay,
+        "requetes_http": ge_http_req,
+        "lectures_cache": ge_cache_hits,
+    }
     per_source_counts["guichet-emplois"] = {
-        "brutes_lues": len(ge_enriched),
+        "brutes_lues": len(ge_cards),
         "retenues_ti_cnp": len(ge_dedup),
-        "rejetees_hors_ti": 0,
-        "rejetees_pre_2026": ge_old,
+        "rejetees_hors_ti": ge_rejected,
+        "rejetees_pre_2026_ou_expirees": ge_old,
+        "campagnes_multivilles_regroupees": ge_multicity,
     }
 
     # 2. Jobboom Québec
-    print("\n==================================================================")
-    print(" [2/5] Collecte autonome Jobboom Québec (Secteur TI _i10lfr)")
-    print("==================================================================")
+    _log("\n==================================================================")
+    _log(" [2/5] Collecte autonome Jobboom Québec (Secteur TI _i10lfr)")
+    _log("==================================================================")
+    jb_base = "https://www.jobboom.com"
+    jb_allowed, jb_robots_delay = check_robots_permission(
+        session, jb_base, f"{jb_base}/fr/technologies-medias-numeriques/_i10lfr", default_delay=1.5
+    )
+    jb_http_delay = max(delay, jb_robots_delay, 1.5)
+    jb_http_req = 0
+    jb_cache_hits = 0
     jb_urls: list[str] = []
-    for page_num in range(1, max(1, jobboom_pages) + 1):
-        jb_list_url = f"https://www.jobboom.com/fr/technologies-medias-numeriques/_i10lfr?sortBy=date&page={max(1, page_num)}"
-        try:
-            list_html, _ = get_cached_or_fetch(session, jb_list_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
-            p_urls = parse_jobboom_listing_html(list_html)
-            if not p_urls:
+    if jb_allowed:
+        for page_num in range(1, max(1, jobboom_pages) + 1):
+            jb_list_url = f"{jb_base}/fr/technologies-medias-numeriques/_i10lfr?sortBy=date&page={max(1, page_num)}"
+            u_ok, _ = check_robots_permission(session, jb_base, jb_list_url, default_delay=jb_http_delay)
+            if not u_ok:
                 break
-            new_u = [u for u in p_urls if u not in jb_urls]
-            jb_urls.extend(new_u)
-            print(f"  -> Page {page_num} : {len(p_urls)} cartes organiques ({len(new_u)} nouvelles, total: {len(jb_urls)})")
-            if not new_u:
+            try:
+                cached_hit = use_cache and from_cache_check(jb_list_url, cache_dir)
+                list_html, from_cache = get_cached_or_fetch(
+                    session, jb_list_url, cache_dir=cache_dir,
+                    delay=0.0 if cached_hit else jb_http_delay, use_cache=use_cache,
+                )
+                if from_cache:
+                    jb_cache_hits += 1
+                else:
+                    jb_http_req += 1
+                p_urls = parse_jobboom_listing_html(list_html)
+                if not p_urls:
+                    break
+                new_u = [u for u in p_urls if u not in jb_urls]
+                jb_urls.extend(new_u)
+                _log(f"  -> Page {page_num} : {len(p_urls)} cartes organiques ({len(new_u)} nouvelles, total: {len(jb_urls)})")
+                if not new_u:
+                    break
+            except requests.RequestException as exc:
+                _log(f"  ! Erreur page {page_num} Jobboom : {exc}")
                 break
-        except requests.RequestException as exc:
-            print(f"  ! Erreur page {page_num} Jobboom : {exc}")
-            break
 
     jb_offers: list[JobBankOffer] = []
     jb_rejected = 0
     for u in jb_urls:
+        u_ok, _ = check_robots_permission(session, jb_base, u, default_delay=jb_http_delay)
+        if not u_ok:
+            continue
         try:
-            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            cached_hit = use_cache and from_cache_check(u, cache_dir)
+            d_html, from_cache = get_cached_or_fetch(
+                session, u, cache_dir=cache_dir,
+                delay=0.0 if cached_hit else jb_http_delay, use_cache=use_cache,
+            )
+            if from_cache:
+                jb_cache_hits += 1
+            else:
+                jb_http_req += 1
             parsed = parse_json_ld_job_posting(d_html, u, source_name="jobboom", id_prefix="jb")
             if parsed is not None:
                 jb_offers.append(parsed)
@@ -962,18 +1130,29 @@ def run_autonomous_full_collection(
     jb_dedup, jb_dstats = unify_and_deduplicate_offers(jb_offers)
     total_intra_merged += jb_dstats["doublons_intra_fusionnes"]
     jb_dedup, jb_old = split_recent_offers(jb_dedup)
+    respect_sources["jobboom"] = {
+        "robots_autorise": jb_allowed,
+        "delai_http_s": jb_http_delay,
+        "requetes_http": jb_http_req,
+        "lectures_cache": jb_cache_hits,
+    }
     per_source_counts["jobboom"] = {
         "brutes_lues": len(jb_offers) + jb_rejected,
         "retenues_ti_cnp": len(jb_dedup),
         "rejetees_hors_ti": jb_rejected,
-        "rejetees_pre_2026": jb_old,
+        "rejetees_pre_2026_ou_expirees": jb_old,
     }
-    print(f"  ✓ Jobboom : {len(jb_dedup)} offres TI 2026 uniques retenues ({jb_rejected} hors-TI rejetées, {jb_old} pré-2026 écartées)")
+    _log(f"  ✓ Jobboom : {len(jb_dedup)} offres TI 2026 uniques retenues ({jb_rejected} hors-TI rejetées, {jb_old} pré-2026/expirées)")
 
     # 3. Talent.com Canada
-    print("\n==================================================================")
-    print(" [3/5] Collecte autonome Talent.com Canada (JSON-LD + GPS)")
-    print("==================================================================")
+    _log("\n==================================================================")
+    _log(" [3/5] Collecte autonome Talent.com Canada (JSON-LD + GPS)")
+    _log("==================================================================")
+    tc_base = "https://ca.talent.com"
+    tc_allowed, tc_robots_delay = check_robots_permission(session, tc_base, f"{tc_base}/fr/jobs?k=python", default_delay=1.5)
+    tc_http_delay = max(delay, tc_robots_delay, 1.5)
+    tc_http_req = 0
+    tc_cache_hits = 0
     tc_queries = [
         ("développeur informatique", "Québec, QC"),
         ("programmeur analyste", "Montréal, QC"),
@@ -985,21 +1164,44 @@ def run_autonomous_full_collection(
         ("devops cloud", "Montréal, QC"),
     ]
     tc_urls: list[str] = []
-    for q_kw, q_loc in tc_queries:
-        s_url = f"https://ca.talent.com/fr/jobs?k={quote_plus(q_kw)}&l={quote_plus(q_loc)}"
-        try:
-            s_html, _ = get_cached_or_fetch(session, s_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
-            for u in parse_talent_search_json_ld(s_html):
-                if u not in tc_urls:
-                    tc_urls.append(u)
-        except requests.RequestException:
-            continue
+    if tc_allowed:
+        for q_kw, q_loc in tc_queries:
+            s_url = f"{tc_base}/fr/jobs?k={quote_plus(q_kw)}&l={quote_plus(q_loc)}"
+            u_ok, _ = check_robots_permission(session, tc_base, s_url, default_delay=tc_http_delay)
+            if not u_ok:
+                continue
+            try:
+                cached_hit = use_cache and from_cache_check(s_url, cache_dir)
+                s_html, from_cache = get_cached_or_fetch(
+                    session, s_url, cache_dir=cache_dir,
+                    delay=0.0 if cached_hit else tc_http_delay, use_cache=use_cache,
+                )
+                if from_cache:
+                    tc_cache_hits += 1
+                else:
+                    tc_http_req += 1
+                for u in parse_talent_search_json_ld(s_html):
+                    if u not in tc_urls:
+                        tc_urls.append(u)
+            except requests.RequestException:
+                continue
 
     tc_offers: list[JobBankOffer] = []
     tc_rejected = 0
     for u in tc_urls:
+        u_ok, _ = check_robots_permission(session, tc_base, u, default_delay=tc_http_delay)
+        if not u_ok:
+            continue
         try:
-            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            cached_hit = use_cache and from_cache_check(u, cache_dir)
+            d_html, from_cache = get_cached_or_fetch(
+                session, u, cache_dir=cache_dir,
+                delay=0.0 if cached_hit else tc_http_delay, use_cache=use_cache,
+            )
+            if from_cache:
+                tc_cache_hits += 1
+            else:
+                tc_http_req += 1
             parsed = parse_talent_job_detail_html(d_html, u)
             if parsed is not None:
                 tc_offers.append(parsed)
@@ -1011,18 +1213,29 @@ def run_autonomous_full_collection(
     tc_dedup, tc_dstats = unify_and_deduplicate_offers(tc_offers)
     total_intra_merged += tc_dstats["doublons_intra_fusionnes"]
     tc_dedup, tc_old = split_recent_offers(tc_dedup)
+    respect_sources["talent-canada"] = {
+        "robots_autorise": tc_allowed,
+        "delai_http_s": tc_http_delay,
+        "requetes_http": tc_http_req,
+        "lectures_cache": tc_cache_hits,
+    }
     per_source_counts["talent-canada"] = {
         "brutes_lues": len(tc_offers) + tc_rejected,
         "retenues_ti_cnp": len(tc_dedup),
         "rejetees_hors_ti": tc_rejected,
-        "rejetees_pre_2026": tc_old,
+        "rejetees_pre_2026_ou_expirees": tc_old,
     }
-    print(f"  ✓ Talent.com : {len(tc_dedup)} offres TI uniques avec GPS retenues ({tc_rejected} hors-TI rejetées)")
+    _log(f"  ✓ Talent.com : {len(tc_dedup)} offres TI uniques avec GPS retenues ({tc_rejected} hors-TI rejetées)")
 
     # 4. Jobillico Québec
-    print("\n==================================================================")
-    print(" [4/5] Collecte autonome Jobillico Québec (JSON-LD JobPosting)")
-    print("==================================================================")
+    _log("\n==================================================================")
+    _log(" [4/5] Collecte autonome Jobillico Québec (JSON-LD JobPosting)")
+    _log("==================================================================")
+    ji_base = "https://www.jobillico.com"
+    ji_allowed, ji_robots_delay = check_robots_permission(session, ji_base, f"{ji_base}/recherche-emploi", default_delay=1.5)
+    ji_http_delay = max(delay, ji_robots_delay, 1.5)
+    ji_http_req = 0
+    ji_cache_hits = 0
     ji_queries = [
         ("développeur", "Québec, QC"),
         ("technicien informatique", "Québec, QC"),
@@ -1032,21 +1245,44 @@ def run_autonomous_full_collection(
         ("cybersécurité", "Montréal, QC"),
     ]
     ji_urls: list[str] = []
-    for q_kw, q_loc in ji_queries:
-        s_url = f"https://www.jobillico.com/recherche-emploi?skwd={quote(q_kw)}&scty={quote(q_loc)}"
-        try:
-            s_html, _ = get_cached_or_fetch(session, s_url, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
-            for u in parse_jobillico_listing_html(s_html):
-                if u not in ji_urls:
-                    ji_urls.append(u)
-        except requests.RequestException:
-            continue
+    if ji_allowed:
+        for q_kw, q_loc in ji_queries:
+            s_url = f"{ji_base}/recherche-emploi?skwd={quote(q_kw)}&scty={quote(q_loc)}"
+            u_ok, _ = check_robots_permission(session, ji_base, s_url, default_delay=ji_http_delay)
+            if not u_ok:
+                continue
+            try:
+                cached_hit = use_cache and from_cache_check(s_url, cache_dir)
+                s_html, from_cache = get_cached_or_fetch(
+                    session, s_url, cache_dir=cache_dir,
+                    delay=0.0 if cached_hit else ji_http_delay, use_cache=use_cache,
+                )
+                if from_cache:
+                    ji_cache_hits += 1
+                else:
+                    ji_http_req += 1
+                for u in parse_jobillico_listing_html(s_html):
+                    if u not in ji_urls:
+                        ji_urls.append(u)
+            except requests.RequestException:
+                continue
 
     ji_offers: list[JobBankOffer] = []
     ji_rejected = 0
     for u in ji_urls:
+        u_ok, _ = check_robots_permission(session, ji_base, u, default_delay=ji_http_delay)
+        if not u_ok:
+            continue
         try:
-            d_html, _ = get_cached_or_fetch(session, u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
+            cached_hit = use_cache and from_cache_check(u, cache_dir)
+            d_html, from_cache = get_cached_or_fetch(
+                session, u, cache_dir=cache_dir,
+                delay=0.0 if cached_hit else ji_http_delay, use_cache=use_cache,
+            )
+            if from_cache:
+                ji_cache_hits += 1
+            else:
+                ji_http_req += 1
             parsed = parse_json_ld_job_posting(d_html, u, source_name="jobillico", id_prefix="ji")
             if parsed is not None:
                 ji_offers.append(parsed)
@@ -1058,44 +1294,76 @@ def run_autonomous_full_collection(
     ji_dedup, ji_dstats = unify_and_deduplicate_offers(ji_offers)
     total_intra_merged += ji_dstats["doublons_intra_fusionnes"]
     ji_dedup, ji_old = split_recent_offers(ji_dedup)
+    respect_sources["jobillico"] = {
+        "robots_autorise": ji_allowed,
+        "delai_http_s": ji_http_delay,
+        "requetes_http": ji_http_req,
+        "lectures_cache": ji_cache_hits,
+    }
     per_source_counts["jobillico"] = {
         "brutes_lues": len(ji_offers) + ji_rejected,
         "retenues_ti_cnp": len(ji_dedup),
         "rejetees_hors_ti": ji_rejected,
-        "rejetees_pre_2026": ji_old,
+        "rejetees_pre_2026_ou_expirees": ji_old,
     }
-    print(f"  ✓ Jobillico : {len(ji_dedup)} offres TI uniques retenues ({ji_rejected} hors-TI rejetées)")
+    _log(f"  ✓ Jobillico : {len(ji_dedup)} offres TI uniques retenues ({ji_rejected} hors-TI rejetées)")
 
-    # 5. Remotive API
-    print("\n==================================================================")
-    print(" [5/5] Collecte autonome Remotive API (Télétravail Canada TI)")
-    print("==================================================================")
+    # 5. Remotive API (respect strict : max 2 requêtes / passe + cache 24 h)
+    _log("\n==================================================================")
+    _log(" [5/5] Collecte autonome Remotive API (Télétravail Canada TI)")
+    _log("==================================================================")
+    rem_base = "https://remotive.com"
+    rem_allowed, rem_robots_delay = check_robots_permission(
+        session, rem_base, f"{rem_base}/api/remote-jobs?category=software-dev&limit=100", default_delay=2.0
+    )
+    rem_http_delay = max(delay, rem_robots_delay, 2.0)
+    rem_http_req = 0
+    rem_cache_hits = 0
     rem_offers: list[JobBankOffer] = []
     rem_rejected = 0
-    for cat in ("software-dev", "data", "devops", "qa"):
-        api_u = f"https://remotive.com/api/remote-jobs?category={cat}&limit=60"
-        try:
-            raw_json, _ = get_cached_or_fetch(session, api_u, cache_dir=cache_dir, delay=delay, use_cache=use_cache)
-            payload = json.loads(raw_json)
-            for job_item in payload.get("jobs", []):
-                parsed = parse_remotive_job_item(job_item)
-                if parsed is not None:
-                    rem_offers.append(parsed)
+    if rem_allowed:
+        for cat in ("software-dev", "data"):
+            api_u = f"{rem_base}/api/remote-jobs?category={cat}&limit=100"
+            u_ok, _ = check_robots_permission(session, rem_base, api_u, default_delay=rem_http_delay)
+            if not u_ok:
+                continue
+            try:
+                cached_hit = use_cache and from_cache_check(api_u, cache_dir)
+                raw_json, from_cache = get_cached_or_fetch(
+                    session, api_u, cache_dir=cache_dir,
+                    delay=0.0 if cached_hit else rem_http_delay, use_cache=use_cache,
+                )
+                if from_cache:
+                    rem_cache_hits += 1
                 else:
-                    rem_rejected += 1
-        except (requests.RequestException, json.JSONDecodeError):
-            continue
+                    rem_http_req += 1
+                payload = json.loads(raw_json)
+                for job_item in payload.get("jobs", []):
+                    parsed = parse_remotive_job_item(job_item)
+                    if parsed is not None:
+                        rem_offers.append(parsed)
+                    else:
+                        rem_rejected += 1
+            except (requests.RequestException, json.JSONDecodeError):
+                continue
 
     rem_dedup, rem_dstats = unify_and_deduplicate_offers(rem_offers)
     total_intra_merged += rem_dstats["doublons_intra_fusionnes"]
     rem_dedup, rem_old = split_recent_offers(rem_dedup)
+    respect_sources["remotive"] = {
+        "robots_autorise": rem_allowed,
+        "delai_http_s": rem_http_delay,
+        "requetes_http": rem_http_req,
+        "lectures_cache": rem_cache_hits,
+        "plafond_requetes_passe": 2,
+    }
     per_source_counts["remotive"] = {
         "brutes_lues": len(rem_offers) + rem_rejected,
         "retenues_ti_cnp": len(rem_dedup),
         "rejetees_hors_ti": rem_rejected,
-        "rejetees_pre_2026": rem_old,
+        "rejetees_pre_2026_ou_expirees": rem_old,
     }
-    print(f"  ✓ Remotive : {len(rem_dedup)} offres TI uniques retenues ({rem_rejected} hors-TI/hors-Canada filtrées)")
+    _log(f"  ✓ Remotive : {len(rem_dedup)} offres TI uniques retenues ({rem_rejected} hors-TI/hors-Canada, {rem_http_req} req HTTP / plafond 4/j)")
 
     datasets = [
         ("offres_guichet_emplois.json", ge_dedup),
@@ -1119,7 +1387,7 @@ def run_autonomous_full_collection(
         "doublons_inter_fusionnes": cross_dstats["doublons_inter_fusionnes"],
         "total_unifie": len(unified),
     }
-    return save_unified_outputs(data_dir, unified, per_source_counts, dedup_stats)
+    return save_unified_outputs(data_dir, unified, per_source_counts, dedup_stats, respect_sources=respect_sources)
 
 
 # ==============================================================================
@@ -1163,9 +1431,9 @@ def purge_generated_outputs(
 
 def verify_generated_dataset(data_dir: Path = DATA_DIR) -> tuple[list[tuple[bool, str]], bool]:
     """
-    Contrôle automatique des résultats générés (affiche PASS/FAIL dans le terminal) :
-    5 sources, > 350 offres, 100 % TI (CNP valide), 100 % 2026, 0 doublon,
-    descriptions et compétences complètes, CSV Excel, historique et format commun JobOffer.
+    Contrôle automatique honnête des résultats générés (affiche PASS/FAIL dans le terminal) :
+    5 sources, >= 50 offres TI uniques, 100 % CNP TI valide, 0 pré-2026, 0 expirée,
+    0 doublon, 0 compétence inventée, 0 artefact critique d'encodage, format commun JobOffer.
     """
     checks: list[tuple[bool, str]] = []
 
@@ -1179,18 +1447,31 @@ def verify_generated_dataset(data_dir: Path = DATA_DIR) -> tuple[list[tuple[bool
 
     unified = json.loads(unified_path.read_text(encoding="utf-8"))
     n = len(unified)
-    add(n > 350, f"Plus de 350 offres TI uniques : {n}")
+    add(n >= 50, f"Au moins 50 offres TI uniques : {n}")
     sources = Counter(o.get("source") for o in unified)
     expected = {"guichet-emplois", "jobboom", "talent-canada", "jobillico", "remotive"}
     add(expected.issubset(sources), f"5 sources présentes : {dict(sources)}")
     add(all(o.get("code_cnp") in CNP_2021_TI_DICT for o in unified), "100 % des offres ont un code CNP 2021 TI valide (0 hors TI)")
     old = [o for o in unified if (o.get("date_publication") or "9999") < "2026"]
     add(not old, f"0 offre publiée avant 2026 ({len(old)} trouvée(s))")
+    today_iso = date.today().isoformat()
+    expired = [o for o in unified if (o.get("date_fin") or "9999-12-31") < today_iso]
+    add(not expired, f"0 offre expirée au {today_iso} ({len(expired)} trouvée(s))")
     add(len({o.get("id") for o in unified}) == n, "Aucun identifiant en double")
     urls = [o.get("url") for o in unified]
     add(len(set(urls)) == n, "Aucune URL en double")
-    add(all(o.get("description") for o in unified), "100 % des offres ont une description")
-    add(all(o.get("competences_cles") for o in unified), "100 % des offres ont des compétences clés")
+    full_desc = sum(1 for o in unified if has_full_description(o.get("description")))
+    add(
+        all(o.get("description") for o in unified),
+        f"100 % ont un texte descriptif ({full_desc} vraies descriptions, {n - full_desc} résumés partenaires)",
+    )
+    with_sk = sum(1 for o in unified if o.get("competences_cles"))
+    add(
+        all(isinstance(o.get("competences_cles"), list) for o in unified),
+        f"Compétences vérifiées sans invention ({with_sk}/{n} avec technos détectées)",
+    )
+    broken_cnt = sum(count_broken_punctuation(o.get("description")) for o in unified)
+    add(broken_cnt == 0, f"0 artefact critique d'encodage ({broken_cnt} trouvé(s))")
     add(all(o.get("content_hash") for o in unified), "100 % des offres ont un content_hash")
     add(all(0 <= int(o.get("score_pertinence_dec", -1)) <= 100 for o in unified), "score_pertinence_dec entre 0 et 100")
     csv_path = data_dir / "offres_unifiees.csv"

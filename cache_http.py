@@ -29,17 +29,39 @@ def check_robots_permission(
     target_url: str,
     default_delay: float = 2.0,
 ) -> tuple[bool, float]:
-    """Vérifie robots.txt pour un site et retourne `(autorisé, crawl_delay)`."""
+    """
+    Vérifie `robots.txt` pour un site (avec mise en cache par session pour éviter les requêtes
+    répétées sur `/robots.txt`) et retourne `(autorisé, crawl_delay)`.
+    """
+    key = base_url.rstrip("/")
+    cache_map = getattr(session, "_robots_cache", None)
+    if not isinstance(cache_map, dict):
+        cache_map = {}
+        try:
+            setattr(session, "_robots_cache", cache_map)
+        except Exception:
+            pass
+
+    if key in cache_map:
+        rp = cache_map[key]
+        if rp is None:
+            return True, default_delay
+        allowed = rp.can_fetch(USER_AGENT, target_url)
+        delay = rp.crawl_delay(USER_AGENT) or rp.crawl_delay("*") or default_delay
+        return allowed, float(delay)
+
     rp = RobotFileParser()
     try:
-        resp = session.get(f"{base_url.rstrip('/')}/robots.txt", timeout=8)
+        resp = session.get(f"{key}/robots.txt", timeout=8)
         if resp.status_code == 200:
             rp.parse(resp.text.splitlines())
+            cache_map[key] = rp
             allowed = rp.can_fetch(USER_AGENT, target_url)
             delay = rp.crawl_delay(USER_AGENT) or rp.crawl_delay("*") or default_delay
             return allowed, float(delay)
+        cache_map[key] = None
     except requests.RequestException:
-        pass
+        cache_map[key] = None
     return True, default_delay
 
 

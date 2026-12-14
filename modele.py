@@ -1,5 +1,5 @@
 """
-modele.py — Modèle de données canonique `JobBankOffer` (38 champs) et constantes de chemins.
+modele.py — Modèle de données canonique `JobBankOffer` (44 champs) et constantes de chemins.
 
 Chaque offre collectée sur l'une des 5 plateformes (Guichet-Emplois, Jobboom, Talent.com,
 Jobillico, Remotive) est normalisée dans cet objet unique avant d'être dédupliquée,
@@ -20,7 +20,7 @@ DEFAULT_CACHE_TTL_SECONDS = 86400  # 24 heures
 
 GUICHET_BASE_URL = "https://www.guichetemplois.gc.ca"
 GUICHET_SEARCH_PATH = "/jobsearch/rechercheemplois"
-USER_AGENT = "jobs-insights-osullivan/1.0 (atelier-livrable-3; mamadou)"
+USER_AGENT = "jobtailor-osullivan/2.0 (projet-session; mamadou)"
 DEFAULT_CRAWL_DELAY = 5.0
 
 
@@ -72,6 +72,8 @@ class JobBankOffer:
     description: Optional[str] = None
     doublons: list[str] = field(default_factory=list)
     nouvelle: bool = False
+    origine_cnp: Optional[str] = None
+    description_complete: bool = False
     date_extraction: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
     # Alias de rétrocompatibilité avec les tests unitaires initiaux

@@ -11,7 +11,7 @@ from typing import Any, Optional
 from bs4 import BeautifulSoup
 import requests
 
-from cache_http import get_cached_or_fetch
+from cache_http import check_robots_permission, get_cached_or_fetch
 from enrichissement import (
     _clean_text,
     classify_cnp_2021,
@@ -81,9 +81,13 @@ def fetch_remotive_canada_offers(
     use_cache: bool = True,
     cache_dir: Path = CACHE_DIR,
 ) -> list[JobBankOffer]:
-    """Interroge l'API publique Remotive (avec cache 24 h) et filtre les offres TI accessibles au Canada."""
+    """Interroge l'API publique Remotive (avec vérification robots.txt + cache 24 h) et filtre les offres TI Canada."""
     api_url = "https://remotive.com/api/remote-jobs?category=software-dev&limit=50"
     print(f"\n[Source 5 - Remotive API] Requête JSON : {api_url}")
+    allowed, _ = check_robots_permission(session, "https://remotive.com", api_url, default_delay=2.0)
+    if not allowed:
+        print("  ! robots.txt interdit l'accès à Remotive.")
+        return []
     offers: list[JobBankOffer] = []
     try:
         raw_json, from_cache = get_cached_or_fetch(

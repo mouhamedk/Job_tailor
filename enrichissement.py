@@ -105,22 +105,14 @@ TECH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Soutien TI / Helpdesk", re.compile(r"\b(?:help\s*desk|service\s+desk|soutien\s+technique|soutien\s+aux\s+utilisateurs|bureau\s+de\s+d[eé]pannage|desktop\s+support)\b", re.I)),
 ]
 
-CNP_DEFAULT_SKILLS: dict[str, list[str]] = {
-    "20012": ["Agile / Scrum", "Gestion TI"],
-    "21211": ["IA / Machine Learning", "SQL"],
-    "21220": ["Cybersécurité (SIEM / SOC)", "Réseaux (TCP/IP, VLAN, VPN)"],
-    "21221": ["SAP / ERP", "SQL"],
-    "21222": ["SQL", "Windows Server"],
-    "21223": ["SQL", "SQL Server / Oracle"],
-    "21230": ["Linux", "SQL"],
-    "21231": ["CI/CD", "Git"],
-    "21232": ["Git", "SQL"],
-    "21233": ["HTML/CSS", "JavaScript"],
-    "21234": ["HTML/CSS", "JavaScript"],
-    "22220": ["Réseaux (TCP/IP, VLAN, VPN)", "Windows Server"],
-    "22221": ["Soutien TI / Helpdesk", "Windows Server"],
-    "22222": ["QA / Tests", "Agile / Scrum"],
-}
+# Origine du code CNP enregistré dans `JobBankOffer.origine_cnp` (traçabilité, zéro invention) :
+# - "officiel"     : code publié par Guichet-Emplois sur la fiche (`span.aa_jobbank_job_noccode`).
+# - "titre"        : code déduit de l'intitulé du poste (règles explicites ci-dessous).
+# - "description"  : code déduit d'un signal TI explicite dans la description (DEC/bac en informatique...).
+ORIGINES_CNP: tuple[str, ...] = ("officiel", "titre", "description")
+
+# Préfixes des bandeaux de repli fabriqués quand la fiche n'expose pas de vraie description.
+RESUME_PREFIXES: tuple[str, ...] = ("Intitulé employeur :", "Caractéristiques de l'offre")
 
 MONTHS_FR_EN: dict[str, int] = {
     "janvier": 1, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6,
@@ -195,6 +187,27 @@ NON_TI_TITLE_EXCLUSIONS = re.compile(
     re.I,
 )
 
+# Intitulés employeur clairement hors TI (création, marketing, CAO...) : appliqués seulement quand
+# l'intitulé lui-même ne contient AUCUN signal TI. Corrige les annonces multi-villes (ex. Workada)
+# classées par Guichet-Emplois dans un code TI alors que le poste réel est « Video Specialist ».
+SOFT_NON_TI_TITLE_EXCLUSIONS = re.compile(
+    r"\b(?:"
+    r"video\w*|montage|monteur\w*|motion\s+design\w*|graphi\w+|graphics|design\s+graphique|"
+    r"photoshop|illustrator|lightroom|canva|premiere\s+pro|after\s+effects|"
+    r"e\s*commerce|shopify|woocommerce|marketing|seo|sem|social\s+media|medias\s+sociaux|"
+    r"community\s+manager|copywrit\w*|redacteur\s+web|content\s+writer|traducteur\w*|translator|"
+    r"cao|cad|autocad|solidworks|revit|dessinateur\w*|drafter|"
+    r"virtual\s+assistant|assistant\w*\s+virtuel\w*|customer\s+service|service\s+a\s+la\s+clientele|"
+    r"bookkeep\w*|tenue\s+de\s+livres|transcription\w*|data\s+entry|saisie\s+de\s+donnees"
+    r")\b",
+    re.I,
+)
+
+# Mots isolés réellement corrompus à la source (apostrophe ou tiret remplacés par « ? »).
+BROKEN_APOSTROPHE_RE = re.compile(r"\b(qu|[dDlLnNjJsStTmMcC])\?(?=[aeiouyhéèêàâîôûAEIOUYHÉÈÊÀÂÎÔÛ])")
+BROKEN_DASH_RE = re.compile(r"(?<=[a-zà-ÿ,]) \? (?=[a-zà-ÿ])")
+BROKEN_BULLET_RE = re.compile(r":\?\s")
+
 UNICODE_ESCAPE_RE = re.compile(r"\\u([0-9a-fA-F]{4})")
 POSTAL_CODE_RE = re.compile(r"\b([A-CEGHJ-NPR-TVXY]\d[A-CEGHJ-NPR-TV-Z])\s?(\d[A-CEGHJ-NPR-TV-Z]\d)\b", re.I)
 
@@ -204,8 +217,32 @@ def _clean_text(text: Optional[str]) -> Optional[str]:
         return None
     raw_str = UNICODE_ESCAPE_RE.sub(lambda m: chr(int(m.group(1), 16)), str(text))
     unescaped = html.unescape(html.unescape(raw_str))
+    unescaped = repair_broken_punctuation(unescaped.replace("\ufffd", " "))
     cleaned = re.sub(r"\s+", " ", unescaped).strip()
     return cleaned if cleaned else None
+
+
+def repair_broken_punctuation(text: str) -> str:
+    """
+    Répare les artefacts d'encodage observés à la source (« d?entreprise », « sees ? from »,
+    « suivants :? ») sans toucher aux vrais points d'interrogation (« ton code ? Tu... »).
+    """
+    fixed = BROKEN_APOSTROPHE_RE.sub(lambda m: f"{m.group(1)}’", text)
+    fixed = BROKEN_DASH_RE.sub(" – ", fixed)
+    return BROKEN_BULLET_RE.sub(": ", fixed)
+
+
+def count_broken_punctuation(text: Optional[str]) -> int:
+    """Compte les artefacts d'encodage restants (utilisé par `--verifier`)."""
+    if not text:
+        return 0
+    return len(BROKEN_APOSTROPHE_RE.findall(text)) + len(BROKEN_BULLET_RE.findall(text)) + text.count("\ufffd")
+
+
+def has_full_description(description: Optional[str]) -> bool:
+    """Distingue une vraie description d'offre d'un simple bandeau résumé de repli."""
+    txt = (description or "").strip()
+    return bool(txt and len(txt) > 60 and not txt.startswith(RESUME_PREFIXES))
 
 
 def _strip_accents(value: str) -> str:
@@ -494,8 +531,17 @@ def classify_cnp_2021(
     if res_primary is not None:
         return res_primary
 
+    # L'intitulé réel ne contient aucun signal TI : on refuse les intitulés clairement hors TI
+    # (vidéo, graphisme, e-commerce, CAO...) au lieu de se rabattre sur l'appellation CNP générique.
+    if SOFT_NON_TI_TITLE_EXCLUSIONS.search(primary_norm):
+        return None
+
     res_secondary = _match_cnp_on_title(secondary_norm)
     if res_secondary is not None:
+        # L'appellation CNP seule ne suffit pas quand l'employeur fournit son propre intitulé :
+        # il faut au moins une technologie TI détectée dans l'intitulé ou la description.
+        if not (competences or extract_tech_skills(title, description)):
+            return None
         return res_secondary
 
     if re.search(
@@ -507,10 +553,26 @@ def classify_cnp_2021(
             return "20012", CNP_2021_TI_DICT["20012"]
         return "21222", CNP_2021_TI_DICT["21222"]
 
-    if source == "guichet-emplois":
-        return "21222", CNP_2021_TI_DICT["21222"]
-
+    # Plus aucun code « 21222 » forcé par défaut : sans signal TI, l'offre est rejetée.
     return None
+
+
+def is_ti_coherent_title(title: Optional[str], description: Optional[str] = None) -> bool:
+    """
+    Vérifie qu'un intitulé employeur est compatible avec un code CNP TI officiel (Guichet-Emplois) :
+    rejette les intitulés hors TI (vidéo, graphisme...) et exige un signal TI (titre ou technologie).
+    """
+    t_norm = _normalize_for_match(title)
+    if not t_norm:
+        return True
+    if NON_TI_TITLE_EXCLUSIONS.search(t_norm):
+        return False
+    probe = classify_cnp_2021(title, None, None, None)
+    if probe is not None:
+        return True
+    if SOFT_NON_TI_TITLE_EXCLUSIONS.search(t_norm):
+        return False
+    return bool(extract_tech_skills(title, description))
 
 
 def detect_ti_domain(
@@ -871,7 +933,6 @@ def _load_quebec_regions_index() -> dict[str, str]:
     index = dict(QUEBEC_CITY_TO_REGION_FALLBACK)
     candidate_csvs = [
         Path(__file__).parent / "regions_quebec.csv",
-        Path(__file__).parent.parent.parent / "kandet" / "03-amelioration-preuve-de-concept" / "regions_quebec.csv",
     ]
     for csv_path in candidate_csvs:
         if csv_path.is_file():
@@ -1048,6 +1109,13 @@ def enrich_offer_metadata(
     if offer.url_partenaire:
         offer.url_partenaire = normalize_job_url(offer.url_partenaire)
 
+    offer.titre = _clean_text(offer.titre)
+    offer.titre_employeur = _clean_text(offer.titre_employeur)
+    offer.entreprise = _clean_text(offer.entreprise)
+    offer.lieu = _clean_text(offer.lieu)
+    if offer.description:
+        offer.description = _clean_text(offer.description)
+
     if offer.source == "guichet-emplois" and offer.description:
         offer.description, offer.titre_employeur, offer.date_fin = clean_guichet_partner_boilerplate(
             offer.description,
@@ -1071,6 +1139,10 @@ def enrich_offer_metadata(
     if offer.est_stage and (not offer.type_poste or offer.type_poste in ("Temps plein", "FULL_TIME")):
         offer.type_poste = "Stage"
 
+    if offer.origine_cnp == "officiel" and offer.code_cnp in CNP_2021_TI_DICT:
+        if not is_ti_coherent_title(offer.titre_employeur or offer.titre, offer.description):
+            offer.code_cnp = None
+            offer.origine_cnp = None
     cnp_res = classify_cnp_2021(
         title=offer.titre_employeur or offer.titre,
         description=offer.description,
@@ -1079,12 +1151,22 @@ def enrich_offer_metadata(
         source=offer.source,
     )
     if cnp_res:
-        offer.code_cnp = cnp_res[0]
+        if offer.origine_cnp != "officiel":
+            offer.code_cnp = cnp_res[0]
+            # Origine traçable : intitulé vs description (aucun code forcé par défaut)
+            if _normalize_for_match(offer.titre_employeur or offer.titre) and classify_cnp_2021(
+                offer.titre_employeur or offer.titre, None, offer.cnp_title, offer.competences_cles, source=offer.source
+            ):
+                offer.origine_cnp = "titre"
+            else:
+                offer.origine_cnp = "description"
         if not offer.cnp_title:
             offer.cnp_title = cnp_res[1]
+    elif offer.origine_cnp != "officiel":
+        offer.code_cnp = None
+        offer.origine_cnp = None
 
-    if not offer.competences_cles and offer.code_cnp and offer.code_cnp in CNP_DEFAULT_SKILLS:
-        offer.competences_cles = list(CNP_DEFAULT_SKILLS[offer.code_cnp])
+    offer.description_complete = has_full_description(offer.description)
 
     offer.domaine_ti = detect_ti_domain(
         title=offer.titre_employeur or offer.titre,

@@ -4,6 +4,7 @@ collecteurs/commun.py — Outils partagés par les collecteurs (filtre fraîcheu
 
 from __future__ import annotations
 
+from datetime import date
 import json
 import re
 from typing import Optional
@@ -30,7 +31,8 @@ def is_recent_and_valid_offer(
     """
     Filtre de fraîcheur et de validité 2026 (inspiré des travaux d'Elvira) :
     - Rejette toute annonce obsolète publiée avant `min_year`.
-    - Rejette toute annonce dont la date de fin d'affichage (`date_fin`) est antérieure à `reference_date`.
+    - Rejette toute annonce dont la date de fin d'affichage (`date_fin`) est antérieure à `reference_date`
+      (par défaut la date du jour ; passer `""` pour ignorer l'expiration).
     """
     if offer.date_publication and len(offer.date_publication) >= 4:
         try:
@@ -38,8 +40,9 @@ def is_recent_and_valid_offer(
                 return False
         except ValueError:
             pass
-    if reference_date and offer.date_fin and re.match(r"^\d{4}-\d{2}-\d{2}$", offer.date_fin):
-        if offer.date_fin < reference_date:
+    eff_ref = date.today().isoformat() if reference_date is None else reference_date
+    if eff_ref and offer.date_fin and re.match(r"^\d{4}-\d{2}-\d{2}$", offer.date_fin):
+        if offer.date_fin < eff_ref:
             return False
     return True
 
@@ -47,9 +50,10 @@ def is_recent_and_valid_offer(
 def split_recent_offers(
     offers: list[JobBankOffer],
     min_year: int = 2026,
+    reference_date: Optional[str] = None,
 ) -> tuple[list[JobBankOffer], int]:
-    """Sépare les offres 2026 valides des annonces obsolètes. Retourne `(offres_retenues, nb_rejetees_pre_2026)`."""
-    kept = [o for o in offers if is_recent_and_valid_offer(o, min_year=min_year)]
+    """Sépare les offres 2026 valides des annonces obsolètes ou expirées. Retourne `(offres_retenues, nb_rejetees)`."""
+    kept = [o for o in offers if is_recent_and_valid_offer(o, min_year=min_year, reference_date=reference_date)]
     return kept, len(offers) - len(kept)
 
 

@@ -12,6 +12,15 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Documents personnels candidat (confidentialité Loi 25 / RGPD)
+mon_cv*
+ma_lettre*
+*cv_personnel*
+*lettre_personnelle*
+candidature_*/
+*.pdf
+*.docx
+
 # Environnements virtuels & variables locales
 .venv/
 venv/
