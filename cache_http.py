@@ -3,16 +3,18 @@ cache_http.py — Cache disque local (24 h), retries réseau résilients et nett
 
 Rôle dans le pipeline :
 1. Éviter de re-télécharger les mêmes pages avant 24 h (`get_cached_or_fetch`).
-2. Relancer automatiquement en cas de ralentissement ou erreur transitoire (`Timeout`, `429`, `5xx`)
-   sans jamais contourner un refus d'accès (`401`/`403`).
-3. Purger du dossier `cache/` les pages expirées (> 24 h) et les fiches d'offres disparues (`clean_cache`).
+2. Interrompre immédiatement sans nouvelle tentative en cas de `401`, `403` ou `429` (`AccessBlockedError`)
+   et relancer uniquement les erreurs transitoires (`Timeout`, `ConnectionError`, `5xx`).
+3. Purger du dossier `cache/` les pages expirées (> 24 h), explicitement disparues ou corrompues (`clean_cache`).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import threading
 import time
 from typing import Any, Optional
 from urllib.robotparser import RobotFileParser
@@ -21,6 +23,26 @@ import requests
 
 from enrichissement import normalize_job_url
 from modele import CACHE_DIR, DATA_DIR, DEFAULT_CACHE_TTL_SECONDS, USER_AGENT
+
+_CACHE_WRITE_LOCK = threading.RLock()
+
+
+class AccessBlockedError(requests.HTTPError):
+    """Levée dès qu'un site répond HTTP 401, 403 ou 429 (arrêt immédiat sans retry)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int,
+        url: str,
+        retry_after: Optional[str] = None,
+        response: Optional[requests.Response] = None,
+    ) -> None:
+        super().__init__(message, response=response)
+        self.status_code = status_code
+        self.url = url
+        self.retry_after = retry_after
 
 
 def check_robots_permission(
@@ -32,6 +54,8 @@ def check_robots_permission(
     """
     Vérifie `robots.txt` pour un site (avec mise en cache par session pour éviter les requêtes
     répétées sur `/robots.txt`) et retourne `(autorisé, crawl_delay)`.
+    Comportement strict (fail-closed) : en cas d'erreur réseau, `403`, `429` ou `5xx`, retourne `(False, default_delay)`.
+    Seule une réponse `404` (absence confirmée de `robots.txt`) autorise par défaut.
     """
     key = base_url.rstrip("/")
     cache_map = getattr(session, "_robots_cache", None)
@@ -44,8 +68,10 @@ def check_robots_permission(
 
     if key in cache_map:
         rp = cache_map[key]
-        if rp is None:
-            return True, default_delay
+        if rp is True:
+            return True, float(default_delay)
+        if rp is False or rp is None:
+            return False, float(default_delay)
         allowed = rp.can_fetch(USER_AGENT, target_url)
         delay = rp.crawl_delay(USER_AGENT) or rp.crawl_delay("*") or default_delay
         return allowed, float(delay)
@@ -53,16 +79,21 @@ def check_robots_permission(
     rp = RobotFileParser()
     try:
         resp = session.get(f"{key}/robots.txt", timeout=8)
-        if resp.status_code == 200:
+        status_code = getattr(resp, "status_code", 0)
+        if status_code == 200:
             rp.parse(resp.text.splitlines())
             cache_map[key] = rp
             allowed = rp.can_fetch(USER_AGENT, target_url)
             delay = rp.crawl_delay(USER_AGENT) or rp.crawl_delay("*") or default_delay
             return allowed, float(delay)
-        cache_map[key] = None
+        if status_code == 404:
+            cache_map[key] = True
+            return True, float(default_delay)
+        cache_map[key] = False
+        return False, float(default_delay)
     except requests.RequestException:
-        cache_map[key] = None
-    return True, default_delay
+        cache_map[key] = False
+        return False, float(default_delay)
 
 
 def _cache_file_for_url(url: str, cache_dir: Path = CACHE_DIR) -> Path:
@@ -99,8 +130,9 @@ def get_cached_or_fetch(
 ) -> tuple[str, bool]:
     """
     Récupère le contenu d'une URL depuis le cache disque (si valide < 24 h) ou via HTTP.
-    Effectue jusqu'à `max_retries` tentatives en cas d'erreur transitoire (Timeout, ConnectionError, 429, 5xx)
-    sans jamais contourner 401/403. Retourne `(contenu_texte, depuis_cache)`.
+    Effectue jusqu'à `max_retries` tentatives uniquement sur erreur transitoire (`Timeout`, `ConnectionError`, `5xx`)
+    et s'arrête immédiatement (`AccessBlockedError`, zéro retry) sur `401`, `403` ou `429`.
+    Retourne `(contenu_texte, depuis_cache)`.
     """
     cache_file = _cache_file_for_url(url, cache_dir=cache_dir)
     now = time.time()
@@ -125,14 +157,23 @@ def get_cached_or_fetch(
         try:
             resp = session.get(url, timeout=timeout)
             status_code = getattr(resp, "status_code", None)
-            if isinstance(status_code, int) and status_code in (429, 500, 502, 503, 504) and attempt < attempts:
+            if isinstance(status_code, int) and status_code in (401, 403, 429):
                 retry_after_raw = getattr(resp, "headers", {}).get("Retry-After") if hasattr(resp, "headers") else None
-                wait_s = min(10.0, float(retry_after_raw)) if (retry_after_raw and str(retry_after_raw).isdigit()) else (1.5 * attempt)
-                time.sleep(wait_s)
+                raise AccessBlockedError(
+                    f"Accès refusé ou limité (HTTP {status_code}) sur {url}",
+                    status_code=status_code,
+                    url=url,
+                    retry_after=str(retry_after_raw) if retry_after_raw is not None else None,
+                    response=resp,
+                )
+            if isinstance(status_code, int) and status_code in (500, 502, 503, 504) and attempt < attempts:
+                time.sleep(1.5 * attempt)
                 continue
             resp.raise_for_status()
             last_exc = None
             break
+        except AccessBlockedError:
+            raise
         except (requests.Timeout, requests.ConnectionError) as exc:
             last_exc = exc
             if attempt < attempts:
@@ -142,7 +183,14 @@ def get_cached_or_fetch(
         except requests.HTTPError as exc:
             last_exc = exc
             status_code = getattr(getattr(exc, "response", None), "status_code", None)
-            if isinstance(status_code, int) and status_code in (429, 500, 502, 503, 504) and attempt < attempts:
+            if isinstance(status_code, int) and status_code in (401, 403, 429):
+                raise AccessBlockedError(
+                    f"Accès refusé ou limité (HTTP {status_code}) sur {url}",
+                    status_code=status_code,
+                    url=url,
+                    response=getattr(exc, "response", None),
+                ) from exc
+            if isinstance(status_code, int) and status_code in (500, 502, 503, 504) and attempt < attempts:
                 time.sleep(1.5 * attempt)
                 continue
             raise
@@ -153,16 +201,24 @@ def get_cached_or_fetch(
     text_content = resp.text
 
     if use_cache:
+        tmp_path: Optional[Path] = None
         try:
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            cache_payload = {
-                "url": url,
-                "fetched_at": time.time(),
-                "content": text_content,
-            }
-            cache_file.write_text(json.dumps(cache_payload, ensure_ascii=False), encoding="utf-8")
+            with _CACHE_WRITE_LOCK:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                cache_payload = {
+                    "url": url,
+                    "fetched_at": time.time(),
+                    "content": text_content,
+                }
+                tmp_path = cache_file.with_name(f".{cache_file.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+                tmp_path.write_text(json.dumps(cache_payload, ensure_ascii=False), encoding="utf-8")
+                os.replace(tmp_path, cache_file)
         except OSError:
-            pass
+            if tmp_path is not None and tmp_path.exists():
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     return text_content, False
 
@@ -194,32 +250,16 @@ def clean_cache(
     now: Optional[float] = None,
 ) -> dict[str, Any]:
     """
-    Supprime de `cache/` les pages expirées (> 24 h) et les pages des offres qui ne sont plus
-    en ligne (disparues ou absentes d'offres_unifiees.json). Retourne les statistiques libérées.
+    Supprime de `cache/` uniquement :
+    - les pages expirées (`>= ttl_seconds`),
+    - les pages dont l'URL figure explicitement dans `changements_depuis_precedente.disparues`,
+    - les fichiers JSON corrompus/illisibles (comptés séparément dans `corrompues`).
+    Conserve les pages encore valides (y compris offres rejetées hors-TI/pré-2026) pour économiser le réseau.
     """
     if not cache_dir.is_dir():
-        return {"pages_supprimees": 0, "disparues": 0, "expirees": 0, "octets_liberes": 0, "mo_liberes": 0.0}
+        return {"pages_supprimees": 0, "disparues": 0, "expirees": 0, "corrompues": 0, "octets_liberes": 0, "mo_liberes": 0.0}
 
     current_time = time.time() if now is None else now
-    active_urls: set[str] = set()
-    active_urls_loaded = False
-    unified_path = data_dir / "offres_unifiees.json"
-    if unified_path.is_file():
-        try:
-            unified_items = json.loads(unified_path.read_text(encoding="utf-8"))
-            if isinstance(unified_items, list):
-                active_urls_loaded = True
-                for item in unified_items:
-                    if not isinstance(item, dict):
-                        continue
-                    for key in ("url", "url_partenaire"):
-                        val = item.get(key)
-                        if isinstance(val, str) and val.strip():
-                            active_urls.add(val.strip())
-                            active_urls.add(normalize_job_url(val))
-        except (OSError, ValueError, json.JSONDecodeError):
-            pass
-
     disparues_urls: set[str] = set()
     report_path = data_dir / "rapport_collecte.json"
     if report_path.is_file():
@@ -236,28 +276,27 @@ def clean_cache(
 
     removed_disparues = 0
     removed_expirees = 0
+    removed_corrompues = 0
     freed_bytes = 0
 
     for path in cache_dir.glob("*.json"):
         try:
             file_size = path.stat().st_size
             payload = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(payload, dict) or not isinstance(payload.get("content"), str):
+                raise ValueError("Entrée de cache invalide")
             url = str(payload.get("url") or "").strip()
-            fetched_at = float(payload.get("fetched_at", 0.0))
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            fetched_at = float(payload["fetched_at"])
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
             file_size = path.stat().st_size if path.exists() else 0
             path.unlink(missing_ok=True)
-            removed_expirees += 1
+            removed_corrompues += 1
             freed_bytes += file_size
             continue
 
         norm_url = normalize_job_url(url) if url else ""
         is_expired = (current_time - fetched_at) >= ttl_seconds
-        is_disappeared = bool(url) and (
-            url in disparues_urls
-            or norm_url in disparues_urls
-            or (active_urls_loaded and _is_offer_detail_url(url) and url not in active_urls and norm_url not in active_urls)
-        )
+        is_disappeared = bool(url) and (url in disparues_urls or norm_url in disparues_urls)
 
         if is_expired or is_disappeared:
             path.unlink(missing_ok=True)
@@ -267,11 +306,12 @@ def clean_cache(
             else:
                 removed_disparues += 1
 
-    total_removed = removed_disparues + removed_expirees
+    total_removed = removed_disparues + removed_expirees + removed_corrompues
     return {
         "pages_supprimees": total_removed,
         "disparues": removed_disparues,
         "expirees": removed_expirees,
+        "corrompues": removed_corrompues,
         "octets_liberes": freed_bytes,
         "mo_liberes": round(freed_bytes / (1024 * 1024), 2),
     }

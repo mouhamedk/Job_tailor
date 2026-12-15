@@ -61,7 +61,7 @@ TECH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("C#", re.compile(r"\bc#(?=[^\w#]|$)", re.I)),
     ("C++", re.compile(r"\bc\+\+(?=[^\w\+]|$)", re.I)),
     ("C", re.compile(r"(?:\blangage\s+c\b|\bprogrammation\s+c\b|\bc\s*\/\s*c\+\+)", re.I)),
-    ("React", re.compile(r"\breact(?:\.js)?\b", re.I)),
+    ("React", re.compile(r"\breact(?:\.js|js)?\b", re.I)),
     ("Angular", re.compile(r"\bangular(?:\.js)?\b", re.I)),
     ("Vue.js", re.compile(r"\b(?:vue\.?js|vuejs|framework\s+vue)\b", re.I)),
     ("Node.js", re.compile(r"\bnode(?:\.js)?\b", re.I)),
@@ -71,7 +71,7 @@ TECH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("SQL", re.compile(r"\bsql\b", re.I)),
     ("PostgreSQL", re.compile(r"\bpostgres(?:ql)?\b", re.I)),
     ("MySQL", re.compile(r"\bmysql\b", re.I)),
-    ("MongoDB", re.compile(r"\bmongodb\b", re.I)),
+    ("MongoDB", re.compile(r"\bmongo(?:db)?\b", re.I)),
     ("Docker", re.compile(r"\bdocker\b", re.I)),
     ("Kubernetes", re.compile(r"\b(?:kubernetes|k8s)\b", re.I)),
     ("AWS", re.compile(r"\baws\b|\bamazon\s+web\s+services\b", re.I)),
@@ -318,15 +318,66 @@ def parse_iso_date(raw_date: Optional[str]) -> Optional[str]:
     return val
 
 
+_NON_CLAUSE_SPLIT_RE = re.compile(r"[.;\n!?]+")
+_SAFE_SANS_IDIOM_RE = re.compile(r"\bsans[\s-]+(?:fil|serveur|contact|doute|papiers|frais|oublier)\b", re.I)
+_ALLOW_POSITIVE_NEG_RE = re.compile(r"\b(?:pas|non|not)\s+seulement\b|\bnot\s+only\b|\bsans\s+oublier\b")
+_NEG_PREFIX_RE = re.compile(
+    r"(?:"
+    r"(?:aucun(?:e)?\s+(?:connaissance|experience|maitrise|notion|pratique|besoin|prerequis|requis\w*)"
+    r"|pas\s+(?:de\s+connaissance|de\s+maitrise|besoin|d['\s]?experience|necessaire|requis\w*)"
+    r"|non\s+(?:requis\w*|exige\w*|necessaire)"
+    r"|n['’]?exige\s+pas(?:\s+(?:de|la|d['’]))?(?:\s+\w+){0,2}"
+    r"|ne\s+(?:demande|requiert|necessite)\s+pas(?:\s+(?:de|la|d['’]))?"
+    r"|sans\s+(?:connaissance|experience|maitrise|notion|pratique|avoir\s+besoin)?"
+    r"|\bno\s+(?:knowledge|experience|need|background|skill\w*|prior)"
+    r"|\bnot\s+(?:required|needed|necessary|mandatory)"
+    r"|\bwithout\s+(?:any\s+)?(?:knowledge|experience)?)"
+    r"(?:\s+(?:de|des|du|d['’]?|en|avec|sur|dans|in|of|with|on))?"
+    r"\s*[:\-–]?\s*"
+    r"(?:[\w.+#/-]{1,22}\s*(?:,|/|ou|ni|or|nor)(?:\s+(?:de|des|du|d['’]?|en|avec|sur|in|of|with))?\s*){0,4}"
+    r")$"
+)
+_NEG_SUFFIX_RE = re.compile(
+    r"^\s*(?:n['’]?est\s+pas\s+(?:requis\w*|exige\w*|necessaire)|(?:is\s+)?not\s+(?:required|needed|necessary|mandatory))\b"
+)
+
+
+def _is_negated_skill_match(text: str, start: int, end: int) -> bool:
+    """Retourne True si l'occurrence `[start:end]` est niée dans sa proposition locale."""
+    clause_start = 0
+    for sep_pos in (text.rfind(".", 0, start), text.rfind(";", 0, start), text.rfind("\n", 0, start), text.rfind("!", 0, start), text.rfind("?", 0, start)):
+        if sep_pos >= clause_start:
+            clause_start = sep_pos + 1
+    raw_pre = text[max(clause_start, start - 75) : start]
+    masked_pre = _SAFE_SANS_IDIOM_RE.sub(" ", raw_pre)
+    norm_pre = _strip_accents(masked_pre.lower())
+    if norm_pre and not _ALLOW_POSITIVE_NEG_RE.search(norm_pre) and _NEG_PREFIX_RE.search(norm_pre):
+        return True
+
+    raw_post = text[end : min(len(text), end + 45)]
+    for sep in (".", ";", "\n", "!", "?"):
+        idx = raw_post.find(sep)
+        if idx >= 0:
+            raw_post = raw_post[:idx]
+    norm_post = _strip_accents(raw_post.lower())
+    if norm_post and _NEG_SUFFIX_RE.search(norm_post):
+        return True
+    return False
+
+
 def extract_tech_skills(*texts: Optional[str]) -> list[str]:
-    """Détecte les compétences TI présentes dans les textes fournis sans faux positifs."""
+    """Détecte les compétences TI présentes dans les textes fournis sans faux positifs ni négations."""
     combined = " ".join(t for t in texts if t)
     if not combined:
         return []
     found: list[str] = []
     for label, pattern in TECH_PATTERNS:
-        if pattern.search(combined) and label not in found:
-            found.append(label)
+        if label in found:
+            continue
+        for match in pattern.finditer(combined):
+            if not _is_negated_skill_match(combined, match.start(), match.end()):
+                found.append(label)
+                break
     return sorted(found)
 
 
@@ -723,8 +774,10 @@ def extract_education_level(existing_edu: Optional[str], description: Optional[s
         if re.search(r"\b(?:baccalaureat|bachelor|universitaire)\b", norm):
             return "Collégial (DEC) ou Baccalauréat"
         return "Collégial (DEC / AEC)"
-    if re.search(r"\b(?:maitrise|master|doctorat|phd)\b", norm):
-        return "Universitaire (Maîtrise / Baccalauréat)"
+    if re.search(r"\b(?:doctorat|phd)\b", norm):
+        return "Universitaire (Doctorat / PhD)"
+    if re.search(r"\b(?:maitrise|master)\b", norm):
+        return "Universitaire (Maîtrise / Master)"
     if re.search(r"\b(?:baccalaureat|bachelor|computer\s+science|genie\s+informatique|genie\s+logiciel)\b", norm):
         return "Universitaire (Baccalauréat)"
     if re.search(r"\b(?:dep|diplome\s+d\s*etudes\s+professionnelles)\b", norm):
@@ -739,11 +792,12 @@ def extract_experience_and_seniority(
     description: Optional[str],
     est_stage: bool = False,
     existing_exp: Optional[str] = None,
+    default_seniority: str = "Intermédiaire",
 ) -> tuple[Optional[str], str]:
     """
     Extrait `(experience_requise, niveau_seniorite)`.
-    `niveau_seniorite` vaut toujours l'un des 4 niveaux :
-    `Étudiant / Stage`, `Junior / DEC`, `Intermédiaire`, `Senior`.
+    `niveau_seniorite` vaut pour les offres : `Étudiant / Stage`, `Junior / DEC`, `Intermédiaire`, `Senior`
+    (ou `default_seniority` pour un CV sans signal explicite).
     """
     exp_str: Optional[str] = existing_exp.strip() if existing_exp and existing_exp.strip() else None
     desc = description or ""
@@ -823,7 +877,7 @@ def extract_experience_and_seniority(
     if re.search(r"\b(?:technicien\w*|agent\w*\s+de\s+soutien|soutien\s+technique|help\s*desk|desktop\s+support|bureau\s+de\s+depannage)\b", t_norm):
         return exp_str, "Junior / DEC"
 
-    return exp_str, "Intermédiaire"
+    return exp_str, default_seniority
 
 
 def _parse_number_token(token: str, has_k: bool = False) -> Optional[float]:

@@ -27,6 +27,7 @@ from enrichissement import (
     _normalize_for_match,
     _strip_accents,
     detect_ti_domain,
+    extract_education_level,
     extract_experience_and_seniority,
     extract_tech_skills,
 )
@@ -35,6 +36,7 @@ from modele import JobBankOffer
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MAX_DOCX_XML_BYTES = 5 * 1024 * 1024  # 5 Mo décompressés max (protection zip-bomb)
 MAX_PDF_BYTES = 10 * 1024 * 1024  # 10 Mo max
+MAX_PDF_PAGES = 30  # Protection anti-DoS sur les PDF trop longs
 PLACEHOLDER_RE = re.compile(r"\[[^\]\n]{2,50}\]|<[^>\n]{2,50}>|\bX{3,}\b|_{4,}|\.{5,}")
 
 SENIORITY_RANK: dict[str, int] = {
@@ -166,12 +168,12 @@ class CandidateCVProfile:
     experience_mentionnee: Optional[str]
     cherche_stage: bool
     langues: list[str] = field(default_factory=list)
-    niveau_etudes: str = "Collégial (DEC / AEC)"
+    niveau_etudes: str = "Non précisé dans le CV"
 
 
 @dataclass
 class OfferCVMatchResult:
-    """Résultat de correspondance ATS (0-100) entre un CV et une offre TI."""
+    """Résultat de correspondance CV/offre (0-100) entre un CV et une offre TI."""
 
     offer: JobBankOffer
     score_ats: int
@@ -233,7 +235,7 @@ class TailoredCoverLetter:
 
 
 def extract_text_from_docx_bytes(raw_bytes: bytes) -> str:
-    """Extrait le texte d'un document Word `.docx` en bornant la taille décompressée (anti zip-bomb)."""
+    """Extrait le texte d'un document Word `.docx` en lecture bornée (protection zip-bomb)."""
     if len(raw_bytes) > MAX_PDF_BYTES:
         raise ValueError("Le fichier .docx dépasse la taille maximale autorisée (10 Mo).")
     try:
@@ -241,10 +243,18 @@ def extract_text_from_docx_bytes(raw_bytes: bytes) -> str:
             info = zf.getinfo("word/document.xml")
             if info.file_size > MAX_DOCX_XML_BYTES:
                 raise ValueError("Contenu XML .docx trop volumineux (> 5 Mo).")
-            xml_bytes = zf.read("word/document.xml")
-            if len(xml_bytes) > MAX_DOCX_XML_BYTES:
-                raise ValueError("Contenu XML .docx trop volumineux (> 5 Mo).")
-            root = ElementTree.fromstring(xml_bytes)
+            chunks_xml: list[bytes] = []
+            total_read = 0
+            with zf.open("word/document.xml") as doc_stream:
+                while True:
+                    block = doc_stream.read(65536)
+                    if not block:
+                        break
+                    total_read += len(block)
+                    if total_read > MAX_DOCX_XML_BYTES:
+                        raise ValueError("Contenu XML .docx trop volumineux (> 5 Mo décompressés).")
+                    chunks_xml.append(block)
+            root = ElementTree.fromstring(b"".join(chunks_xml))
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:
         raise ValueError("Le fichier fourni n'est pas un document Word (.docx) valide.") from exc
 
@@ -274,7 +284,11 @@ def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
 
     try:
         reader = PdfReader(io.BytesIO(raw_bytes))
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ValueError(f"Le fichier .pdf dépasse la limite autorisée ({MAX_PDF_PAGES} pages maximum).")
         pages_txt = [(page.extract_text() or "").strip() for page in reader.pages]
+    except ValueError:
+        raise
     except Exception as exc:
         raise ValueError(f"Impossible de lire le fichier PDF : {exc}") from exc
 
@@ -316,7 +330,7 @@ def read_cv_document(path: Path) -> str:
 
 
 def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
-    """Construit le profil candidat (`CandidateCVProfile`) à partir du texte brut d'un CV."""
+    """Construit le profil candidat (`CandidateCVProfile`) sans inventer de diplôme ni de séniorité."""
     norm = _strip_accents(cv_text.lower())
     skills = extract_tech_skills(cv_text)
 
@@ -331,8 +345,16 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
         title="Stagiaire" if wants_stage else cv_text[:120],
         description=cv_text,
         est_stage=wants_stage,
+        default_seniority="Non précisé dans le CV",
     )
-    dom = detect_ti_domain(cv_text[:200], description=cv_text, competences=skills)
+    has_ti_signal = bool(
+        skills
+        or re.search(
+            r"\b(?:informatique|developp\w*|programmeur\w*|analyste|systeme|reseau\w*|cybersecurit\w*|devops|cloud|donnees|data|logiciel|web|software|developer|helpdesk|support\s+technique|ti)\b",
+            norm,
+        )
+    )
+    dom = detect_ti_domain(cv_text[:200], description=cv_text, competences=skills) if has_ti_signal else "Aucun domaine TI détecté"
 
     langs: list[str] = []
     if re.search(r"\b(?:francais|french|bilingue|bilingual)\b", norm):
@@ -340,9 +362,7 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
     if re.search(r"\b(?:anglais|english|bilingue|bilingual)\b", norm):
         langs.append("Anglais")
 
-    edu = "Collégial (DEC / AEC)"
-    if re.search(r"\b(?:baccalaureat|bachelor|universit\w+)\b", norm):
-        edu = "Universitaire (Baccalauréat)"
+    edu = extract_education_level(None, cv_text) or "Non précisé dans le CV"
 
     return CandidateCVProfile(
         raw_text=cv_text,
@@ -358,9 +378,8 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
 
 def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> OfferCVMatchResult:
     """
-    Calcule le score d'adéquation ATS (0 à 100) entre un CV et une offre TI
-    en combinant la logique `JobTailor_V3` (filtrage de domaine + couverture ATS)
-    et la pondération de Kandet (couverture relative + volume de compétences communes + séniorité).
+    Calcule le score d'adéquation mots-clés & profil (0 à 100) entre un CV et une offre TI
+    en pénalisant les CV sans compétences ni preuves concrètes (anti keyword-stuffing).
     """
     off_skills = list(offer.competences_cles or [])
     cand_set = {s.lower(): s for s in profile.competences}
@@ -369,22 +388,47 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
     missing = [s for s in off_skills if s.lower() not in cand_set]
     reasons: list[str] = []
 
-    # 1. Score Technologies & Compétences (sur 60 points)
-    if off_skills:
+    _, evidence_lines = _extract_candidate_header_and_evidence(profile.raw_text)
+    raw_norm = _strip_accents(profile.raw_text.lower())
+    has_profile_context = bool(
+        evidence_lines
+        or profile.experience_mentionnee
+        or re.search(
+            r"\b(?:etudiant\w*|stage|projet\w*|realisation\w*|experience\w*|developp\w*|concu\w*|administre\w*|dec|aec|baccalaureat|diplome|formation|cree|deploi\w*)\b",
+            raw_norm,
+        )
+    )
+
+    # 1. Score Technologies & Compétences (sur 52 points)
+    if not profile.competences:
+        tech_points = 0.0
+        reasons.append("Aucune compétence TI détectée dans le CV (0 pt technique)")
+    elif off_skills:
         coverage_ratio = len(shared) / len(off_skills)
         volume_bonus = min(len(shared), 4) / 4.0
-        tech_points = 60.0 * (0.60 * coverage_ratio + 0.40 * volume_bonus)
-        # Pénalité légère si l'offre ne liste qu'une seule compétence générique
+        tech_points = 52.0 * (0.60 * coverage_ratio + 0.40 * volume_bonus)
         if len(off_skills) == 1:
             tech_points *= 0.80
         elif len(off_skills) == 2:
             tech_points *= 0.90
         reasons.append(f"Technologies en commun : {len(shared)}/{len(off_skills)}")
     else:
-        tech_points = 25.0
+        tech_points = 12.0
+        reasons.append("L'offre ne liste pas de technos précises (score technique neutre)")
 
-    # 2. Score Domaine TI (sur 15 points — logique JobTailor_V3)
-    if offer.domaine_ti == profile.domaine_principal:
+    # 2. Preuves concrètes de projets/expérience/parcours (sur 13 points)
+    if len(evidence_lines) >= 2:
+        substance_points = 13.0
+        reasons.append("Preuves concrètes de projets ou d'expérience présentes dans le CV")
+    elif len(evidence_lines) == 1 or has_profile_context:
+        substance_points = 7.0
+    else:
+        substance_points = 0.0
+
+    # 3. Score Domaine TI (sur 15 points)
+    if profile.domaine_principal == "Aucun domaine TI détecté":
+        domain_points = 0.0
+    elif offer.domaine_ti == profile.domaine_principal:
         domain_points = 15.0
         reasons.append(f"Domaine TI aligné ({offer.domaine_ti})")
     elif {offer.domaine_ti, profile.domaine_principal} <= {"tech_backend", "tech_frontend", "devops_cloud", "data_ia"}:
@@ -392,26 +436,39 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
     else:
         domain_points = 4.0
 
-    # 3. Score Niveau de séniorité & Études (sur 25 points)
-    cand_rank = SENIORITY_RANK.get(profile.niveau_seniorite, 1)
-    off_rank = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
-    diff = off_rank - cand_rank
-    if diff <= 0:
-        level_points = 25.0
-        reasons.append(f"Niveau accessible ({offer.niveau_seniorite})")
-    elif diff == 1:
-        level_points = 14.0
-        reasons.append(f"Niveau un cran au-dessus ({offer.niveau_seniorite})")
+    # 4. Score Niveau de séniorité & Études (sur 20 points)
+    if profile.niveau_seniorite == "Non précisé dans le CV":
+        level_points = 4.0 if profile.competences else 0.0
+        reasons.append("Séniorité / expérience non précisée dans le CV")
     else:
-        level_points = 3.0
-        reasons.append(f"Niveau exigeant ({offer.niveau_seniorite})")
+        cand_rank = SENIORITY_RANK.get(profile.niveau_seniorite, 1)
+        off_rank = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
+        diff = off_rank - cand_rank
+        if diff <= 0:
+            level_points = 20.0
+            reasons.append(f"Niveau accessible ({offer.niveau_seniorite})")
+        elif diff == 1:
+            level_points = 11.0
+            reasons.append(f"Niveau un cran au-dessus ({offer.niveau_seniorite})")
+        else:
+            level_points = 3.0
+            reasons.append(f"Niveau exigeant ({offer.niveau_seniorite})")
 
-    total_score = int(round(tech_points + domain_points + level_points))
+    total_score = int(round(tech_points + substance_points + domain_points + level_points))
 
     # Bonus Stage si l'étudiant cherche un stage
     if profile.cherche_stage and offer.est_stage:
         total_score = min(100, total_score + 12)
         reasons.append("Bonus Stage confirmé (+12 pts)")
+
+    # Garde-fous anti-remplissage / profil vide
+    if profile.competences and substance_points == 0.0:
+        if total_score > 62:
+            total_score = 62
+        reasons.append("Mots-clés sans contexte d'expérience ou de projet (plafonné à 62/100)")
+    elif not profile.competences and not evidence_lines:
+        total_score = min(total_score, 10)
+        reasons.append("Aucune compétence TI ni preuve vérifiable détectée")
 
     total_score = max(0, min(100, total_score))
 
@@ -694,7 +751,7 @@ def build_tailored_cv_plan(
 
     md_lines = [
         f"# Plan d'adaptation CV — {target_title} ({employer})",
-        f"> Offre `[{offer.id}]` | Score ATS actuel : **{m_res.score_ats}/100** | *Règle stricte : aucune compétence ajoutée sans présence dans votre CV.*",
+        f"> Offre `[{offer.id}]` | Score d'adéquation (mots-clés & profil) : **{m_res.score_ats}/100** | *Règle stricte : aucune compétence ajoutée sans présence dans votre CV.*",
         "",
         "## 1. Titre & Accroche recommandés",
         f"**Titre du CV :** {titre_suggere}",
@@ -737,6 +794,25 @@ def build_tailored_cv_plan(
     )
 
 
+_ENGLISH_PROSE_RE = re.compile(
+    r"\b(?:the|and|with|for|our|your|you\s+will|responsibilities|requirements|experience\s+with|work\s+with|build\s+and)\b",
+    re.I,
+)
+_RECRUITMENT_AGENCY_RE = re.compile(
+    r"\b(?:randstad|robert\s+half|michael\s+page|teksystems|procom|adecco|kelly\s+services|manpower|hays|quantum|altis|agence\s+de\s+(?:placement|recrutement)|cabinet\s+de\s+recrutement|staffing)\b",
+    re.I,
+)
+
+
+def _is_predominantly_english(text: str) -> bool:
+    """Détecte une phrase majoritairement rédigée en anglais pour éviter de la coller telle quelle dans une lettre en français."""
+    if not text:
+        return False
+    en_hits = len(_ENGLISH_PROSE_RE.findall(text))
+    fr_hits = len(re.findall(r"\b(?:de|des|du|le|la|les|pour|avec|nous|vous|votre|au\s+sein|gestion)\b|[éèêàùç]", text, re.I))
+    return en_hits >= 2 and en_hits > fr_hits
+
+
 def generate_tailored_cover_letter(
     cv_text: str,
     offer: JobBankOffer,
@@ -745,7 +821,7 @@ def generate_tailored_cover_letter(
     """
     Génère une lettre de motivation personnalisée (ou une version révisée d'un brouillon)
     structurée selon la méthode *Vous / Moi / Nous*, ancrée exclusivement dans les faits réels
-    du CV (`cv_text`) et les attendus de `offer` (zéro compétence inventée).
+    du CV (`cv_text`) et les attendus de `offer` (zéro compétence ni diplôme inventé).
     """
     profile = build_candidate_profile_from_text(cv_text)
     m_res = match_cv_with_offer(profile, offer)
@@ -758,7 +834,7 @@ def generate_tailored_cover_letter(
 
     verified_shared = list(m_res.competences_communes)
     verified_extra = [s for s in profile.competences if s not in verified_shared]
-    skills_to_highlight = (verified_shared[:6] or verified_extra[:6])
+    skills_to_highlight = verified_shared[:6] or verified_extra[:6]
 
     used_items: list[str] = [f"Niveau d'études détecté : {profile.niveau_etudes}"]
     if skills_to_highlight:
@@ -768,36 +844,49 @@ def generate_tailored_cover_letter(
     if profile.langues:
         used_items.append(f"Langues vérifiées : {', '.join(profile.langues)}")
 
-    missions = list(offer.missions_cles or [])
-    mission_clause = (
-        f" notamment sur les volets suivants : « {missions[0]} »"
-        if missions
-        else f" dans le domaine {offer.domaine_ti or 'des technologies de l’information'}"
-    )
+    missions = [m for m in (offer.missions_cles or []) if not _is_predominantly_english(m)]
+    has_english_only_missions = bool(offer.missions_cles) and not missions
+    if missions:
+        mission_clause = f" notamment sur les volets suivants : « {missions[0]} »"
+    elif has_english_only_missions and offer.competences_cles:
+        mission_clause = f" notamment sur l'environnement technique décrit dans votre offre ({', '.join(offer.competences_cles[:4])})"
+    else:
+        dom_txt = offer.domaine_ti or "des technologies de l'information"
+        mission_clause = f" dans le domaine {dom_txt}"
     second_mission = (
         f" Je suis particulièrement motivé(e) par la perspective de contribuer à « {missions[1]} »."
         if len(missions) >= 2
         else ""
     )
 
-    if profile.cherche_stage or offer.est_stage:
-        parcours_intro = f"Étudiant(e) en formation {profile.niveau_etudes} et à la recherche d'un stage"
+    edu_known = profile.niveau_etudes != "Non précisé dans le CV"
+    if edu_known:
+        if profile.cherche_stage or offer.est_stage:
+            parcours_intro = f"Étudiant(e) en formation {profile.niveau_etudes} et à la recherche d'un stage"
+        elif profile.niveau_seniorite != "Non précisé dans le CV":
+            parcours_intro = f"Titulaire d'une formation {profile.niveau_etudes} ({profile.niveau_seniorite})"
+        else:
+            parcours_intro = f"Titulaire d'une formation {profile.niveau_etudes}"
+    elif profile.cherche_stage or offer.est_stage:
+        parcours_intro = "Candidat(e) à la recherche d'un stage en TI [À préciser : votre programme d'études]"
+    elif profile.niveau_seniorite != "Non précisé dans le CV":
+        parcours_intro = f"Professionnel(le) en TI ({profile.niveau_seniorite}) [À préciser : votre formation]"
     else:
-        parcours_intro = f"Titulaire d'une formation {profile.niveau_etudes} ({profile.niveau_seniorite})"
+        parcours_intro = "Candidat(e) en TI [À préciser : votre formation et votre expérience]"
 
     if skills_to_highlight:
-        skills_sentence = f"J'ai développé une maîtrise pratique de {', '.join(skills_to_highlight)}."
+        skills_sentence = f"J'ai notamment mis en pratique {', '.join(skills_to_highlight)}."
     else:
-        skills_sentence = "J'ai consolidé de solides bases pratiques en développement logiciel, bases de données et infrastructure TI."
+        skills_sentence = "[À compléter : indiquez uniquement vos compétences techniques réelles en lien avec ce poste]."
 
     proof_txt = cv_evidence[0].rstrip(". ") if cv_evidence else ""
     proof_sentence = (
-        f" Lors de mes projets récents, j'ai notamment travaillé sur : {proof_txt}."
+        f" Dans mes réalisations récentes, j'ai travaillé sur : {proof_txt}."
         if proof_txt
-        else ""
+        else (" [À compléter : ajoutez un exemple concret de projet ou de réalisation issu de votre parcours]." if not skills_to_highlight else "")
     )
     langs_str = " et ".join(l.lower() for l in profile.langues)
-    langs_sentence = f" Je maîtrise également le {langs_str}." if langs_str else ""
+    langs_sentence = f" Je m'exprime également en {langs_str}." if langs_str else ""
 
     role_phrase = (
         f"pour le poste « {display_title} »"
@@ -809,11 +898,11 @@ def generate_tailored_cover_letter(
         "",
         "Madame, Monsieur,",
         "",
-        f"[VOUS] L'opportunité de rejoindre {employer} {role_phrase} ({city_label}) a immédiatement retenu mon attention. Votre offre met en avant des défis concrets qui correspondent directement aux orientations vers lesquelles je souhaite évoluer{mission_clause}.",
+        f"[VOUS] L'opportunité de rejoindre {employer} {role_phrase} ({city_label}) a retenu mon attention en raison des défis techniques présentés{mission_clause}.",
         "",
-        f"[MOI] {parcours_intro}, j'ai acquis une approche rigoureuse et orientée résultats.{proof_sentence} {skills_sentence}{langs_sentence}",
+        f"[MOI] {parcours_intro}.{proof_sentence} {skills_sentence}{langs_sentence}".replace("  ", " "),
         "",
-        f"[NOUS] En intégrant votre équipe chez {employer}, je souhaite mettre ces acquis vérifiés au service de vos projets dès mon arrivée et contribuer avec sérieux à vos livrables.{second_mission} Je serais ravi(e) d'échanger avec vous lors d'une entrevue afin de vous présenter mon parcours et mes réalisations.",
+        f"[NOUS] En collaborant avec {employer}, je souhaite mettre ces acquis vérifiés au service de vos projets dès mon arrivée.{second_mission} Je suis disponible pour une entrevue afin d'échanger concrètement sur mes réalisations.",
         "",
         "Je vous remercie de l'attention portée à ma candidature et vous prie d'agréer mes salutations distinguées.",
         "",
@@ -827,10 +916,16 @@ def generate_tailored_cover_letter(
     audit_apres = audit_cover_letter(ready_letter, offer, cv_text=cv_text)
 
     alerts: list[str] = []
+    if not edu_known:
+        alerts.append("Aucun diplôme ou niveau d'études détecté dans le CV : complétez la mention [À préciser] avant envoi.")
+    if not skills_to_highlight:
+        alerts.append("Aucune compétence TI détectée dans le CV : aucune compétence n'a été inventée ; complétez la zone [À compléter].")
     if m_res.competences_manquantes:
         alerts.append(
             f"Compétences de l'offre absentes de votre CV (volontairement non mentionnées dans la lettre) : {', '.join(m_res.competences_manquantes)}."
         )
+    if _RECRUITMENT_AGENCY_RE.search(f"{offer.entreprise or ''} {(offer.description or '')[:500]}"):
+        alerts.append("Employeur identifié comme cabinet/agence de recrutement : adaptez la lettre pour distinguer le cabinet de l'entreprise cliente.")
     if candidate_name == "[Votre Prénom Nom]":
         alerts.append("Ajoutez votre nom et vos coordonnées en signature si vous copiez ce texte.")
     if audit_avant and audit_avant.zones_a_remplir_oubliees:
@@ -1045,7 +1140,7 @@ def format_cv_matching_report(
         f" • Objectif & Langues   : {'Recherche de stage détectée' if profile.cherche_stage else 'Emploi / Stage'} | Langues : {', '.join(profile.langues) if profile.langues else 'Français'}",
         f" • Compétences TI ({len(profile.competences)}) : {', '.join(profile.competences) if profile.competences else 'Aucune détectée'}",
         "\n================================================================================",
-        f" TOP {len(matches)} OFFRES TI LES PLUS COMPATIBLES AVEC VOTRE CV (SCORE ATS / 100)",
+        f" TOP {len(matches)} OFFRES TI LES PLUS COMPATIBLES AVEC VOTRE CV (SCORE D'ADÉQUATION / 100)",
         "================================================================================",
     ]
     for rank, m in enumerate(matches, start=1):
@@ -1060,7 +1155,7 @@ def format_cv_matching_report(
             also_parts.extend(o.doublons)
         also_line = f"\n    Aussi publié sur : {', '.join(also_parts)}" if also_parts else ""
         lines.append(
-            f"\n #{rank} — SCORE ATS : {m.score_ats}/100 | [{o.id}] {title}\n"
+            f"\n #{rank} — SCORE D'ADÉQUATION : {m.score_ats}/100 | [{o.id}] {title}\n"
             f"    Employeur       : {o.entreprise or 'Non spécifié'} ({o.ville or o.lieu or 'QC'} — {o.region_administrative or 'QC'})\n"
             f"    CNP / Domaine   : CNP {o.code_cnp} ({o.cnp_title}) | {o.domaine_ti} | {o.niveau_seniorite}\n"
             f"    ✓ Maîtrisées    : {shared_str}\n"
@@ -1099,7 +1194,7 @@ def format_tailored_cv_plan_report(plan: TailoredCVPlan) -> str:
         "\n================================================================================",
         f" PLAN D'ADAPTATION CV — Offre [{plan.offer_id}] {plan.offer_title} ({plan.employer})",
         "================================================================================",
-        f" • Score ATS     : {plan.score_ats}/100",
+        f" • Score d'adéquation : {plan.score_ats}/100 (mots-clés & profil)",
         f" • Titre suggéré : {plan.titre_suggere}",
         f" • Accroche      : {plan.accroche_suggeree}",
         f" • À remonter    : {', '.join(plan.competences_a_remonter) or 'Aucune techno commune'}",
@@ -1144,7 +1239,7 @@ def generate_interactive_html_portal(
       Domaine TI (6 domaines JobTailor), Région administrative (17 régions QC),
       Technologie, Séniorité, Stages uniquement et Salaire.
     - Comparaison interactive avec le CV de l'étudiant (.txt/.md/.docx ou texte collé)
-      et classement en direct par Score ATS (/100) avec compétences maîtrisées vs manquantes.
+      et classement en direct par Score d'adéquation (/100) avec compétences maîtrisées vs manquantes.
     - Vérificateur interactif de lettre de motivation par offre.
     - Export CSV Excel (`utf-8-sig`) en un clic.
     """
@@ -1478,7 +1573,7 @@ def generate_interactive_html_portal(
         <div id="cv-file-status" style="font-size:0.75rem;color:#94a3b8;margin-top:0.3rem;"></div>
       </div>
       <div class="field">
-        <label for="cv-input">… ou collez le texte de votre CV pour calculer votre score ATS (/100) sur chaque offre :</label>
+        <label for="cv-input">… ou collez le texte de votre CV pour calculer votre score d'adéquation (/100) sur chaque offre :</label>
         <textarea id="cv-input" placeholder="Ex. Étudiant au DEC en informatique (Collège O'Sullivan). Compétences : Python, SQL, PostgreSQL, Docker, Git, Linux, FastAPI, React, Soutien TI..."></textarea>
       </div>
       <div class="btn-row">

@@ -17,11 +17,14 @@ import argparse
 import base64
 import csv
 from dataclasses import asdict
+import hmac
+import html
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 from pathlib import Path
+import secrets
 import threading
 import unittest
 from urllib.parse import parse_qs, urlparse
@@ -106,14 +109,16 @@ def _extract_cv_from_body(body: dict) -> str:
     return cv_text
 
 
-def build_web_dashboard_html() -> str:
+def build_web_dashboard_html(csrf_token: str = "") -> str:
     """Construit l'interface Web JobTailor (100 % XSS-safe via textContent)."""
     cnp_json = json.dumps(CNP_2021_TI_DICT, ensure_ascii=False).replace("</", "<\\/")
+    csrf_escaped = html.escape(csrf_token, quote=True)
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{csrf_escaped}">
   <title>JobTailor — Explorateur d'offres TI &amp; Assistant de candidature</title>
   <style>
     :root {{
@@ -730,8 +735,22 @@ def build_web_dashboard_html() -> str:
       return typeof u === 'string' && /^https?:\\/\\//i.test(u.trim());
     }}
 
+    const CSRF_TOKEN = (document.querySelector('meta[name="csrf-token"]') || {{}}).content || '';
+
     async function apiJson(url, opts) {{
-      const res = await fetch(url, opts);
+      const reqOpts = Object.assign({{}}, opts || {{}});
+      const method = String(reqOpts.method || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD') {{
+        const hdrs = Object.assign({{}}, reqOpts.headers || {{}});
+        if (!hdrs['Content-Type'] && !hdrs['content-type']) {{
+          hdrs['Content-Type'] = 'application/json';
+        }}
+        if (CSRF_TOKEN && !hdrs['X-CSRF-Token'] && !hdrs['x-csrf-token']) {{
+          hdrs['X-CSRF-Token'] = CSRF_TOKEN;
+        }}
+        reqOpts.headers = hdrs;
+      }}
+      const res = await fetch(url, reqOpts);
       let data = {{}};
       try {{
         data = await res.json();
@@ -848,7 +867,7 @@ def build_web_dashboard_html() -> str:
         sp.textContent = txt;
         badges.appendChild(sp);
       }};
-      if (extraMatch) addB('Score ATS : ' + extraMatch.score_ats + '/100', 'badge-score');
+      if (extraMatch) addB("Score d'adéquation : " + extraMatch.score_ats + '/100', 'badge-score');
       if (o.nouvelle) addB('NOUVELLE', 'badge-new');
       if (o.est_stage) addB('STAGE TI', 'badge-stage');
       if (o.code_cnp) addB('CNP ' + o.code_cnp + (o.origine_cnp ? ' (' + o.origine_cnp + ')' : ''), '');
@@ -1133,7 +1152,7 @@ def build_web_dashboard_html() -> str:
         pre.textContent = res.formatted_letter_audit;
         box.appendChild(pre);
       }}
-      showBanner('Dossier préparé pour [' + res.offer.id + '] (Score ATS : ' + res.match.score_ats + '/100).', false);
+      showBanner("Dossier préparé pour [" + res.offer.id + "] (Score d'adéquation : " + res.match.score_ats + '/100).', false);
     }}
 
     document.getElementById('btn-apply-filters').onclick = () => {{
@@ -1365,14 +1384,33 @@ def build_web_dashboard_html() -> str:
 """
 
 
+def _extract_hostname_from_netloc(netloc: str) -> str:
+    """Extrait le nom d'hôte normalisé (sans port) depuis un en-tête Host ou une URL."""
+    val = (netloc or "").strip().lower()
+    if not val:
+        return ""
+    if val.startswith("["):
+        end = val.find("]")
+        return val[1:end] if end > 0 else val
+    return val.split(":", 1)[0]
+
+
 def create_web_handler(
     data_dir: Path = DATA_DIR,
     cache_dir: Path = CACHE_DIR,
     project_dir: Path = PROJECT_DIR,
+    allowed_hosts: set[str] | tuple[str, ...] | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Fabrique un gestionnaire HTTP lié aux dossiers `data_dir`, `cache_dir` et `project_dir`."""
     collect_lock = threading.Lock()
     collect_state: dict[str, object] = {"running": False, "last_status": "", "logs": ""}
+    csrf_token = secrets.token_urlsafe(32)
+    normalized_hosts = {"127.0.0.1", "localhost", "::1"}
+    if allowed_hosts:
+        for h in allowed_hosts:
+            norm = _extract_hostname_from_netloc(str(h))
+            if norm and norm not in ("0.0.0.0", "::"):
+                normalized_hosts.add(norm)
 
     def _resolve_target_offer(offers: list[JobBankOffer], offer_id: str, cv_text: str) -> JobBankOffer:
         tid = offer_id.strip().lower()
@@ -1387,6 +1425,8 @@ def create_web_handler(
         return offers[0]
 
     class WebHandler(BaseHTTPRequestHandler):
+        server_csrf_token = csrf_token
+
         def log_message(self, format: str, *args: object) -> None:
             return
 
@@ -1394,6 +1434,8 @@ def create_web_handler(
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -1402,9 +1444,57 @@ def create_web_handler(
             body = html_text.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _check_host_header(self) -> bool:
+            host_hdr = self.headers.get("Host") or ""
+            hostname = _extract_hostname_from_netloc(host_hdr)
+            if not hostname or hostname not in normalized_hosts:
+                self._send_json({"error": "En-tête Host non autorisé (accès local requis)."}, HTTPStatus.FORBIDDEN)
+                return False
+            return True
+
+        def _check_post_security(self) -> bool:
+            if not self._check_host_header():
+                return False
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin:
+                parsed_origin = urlparse(origin)
+                origin_host = (parsed_origin.hostname or "").lower()
+                if parsed_origin.scheme not in ("http", "https") or origin_host not in normalized_hosts:
+                    self._send_json({"error": "Origine (Origin) non autorisée."}, HTTPStatus.FORBIDDEN)
+                    return False
+            else:
+                referer = (self.headers.get("Referer") or "").strip()
+                if referer:
+                    parsed_ref = urlparse(referer)
+                    ref_host = (parsed_ref.hostname or "").lower()
+                    if parsed_ref.scheme not in ("http", "https") or ref_host not in normalized_hosts:
+                        self._send_json({"error": "Référent (Referer) non autorisé."}, HTTPStatus.FORBIDDEN)
+                        return False
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json({"error": "Content-Type application/json requis."}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+                return False
+            token = (self.headers.get("X-CSRF-Token") or "").strip()
+            if not token or not hmac.compare_digest(token, csrf_token):
+                self._send_json({"error": "Jeton CSRF manquant ou invalide."}, HTTPStatus.FORBIDDEN)
+                return False
+            return True
+
+        def _ensure_no_active_collection(self) -> bool:
+            with collect_lock:
+                if collect_state["running"]:
+                    self._send_json(
+                        {"error": "Opération refusée : une collecte en arrière-plan est actuellement en cours."},
+                        HTTPStatus.CONFLICT,
+                    )
+                    return False
+            return True
 
         def _read_json_body(self) -> dict:
             raw_len = self.headers.get("Content-Length") or "0"
@@ -1426,12 +1516,14 @@ def create_web_handler(
                 raise ValueError("Corps JSON invalide") from exc
 
         def do_GET(self) -> None:
+            if not self._check_host_header():
+                return
             parsed = urlparse(self.path)
             route = parsed.path
             qs = parse_qs(parsed.query)
 
             if route in ("/", "/index.html"):
-                self._send_html(build_web_dashboard_html())
+                self._send_html(build_web_dashboard_html(csrf_token=csrf_token))
                 return
 
             if route == "/api/overview":
@@ -1598,6 +1690,8 @@ def create_web_handler(
             self._send_json({"error": "Route introuvable"}, HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:
+            if not self._check_post_security():
+                return
             route = urlparse(self.path).path
             try:
                 body = self._read_json_body()
@@ -1728,7 +1822,9 @@ def create_web_handler(
                 return
 
             if route == "/api/consolidate":
-                rep = consolidate_data_directory(data_dir)
+                if not self._ensure_no_active_collection():
+                    return
+                rep = consolidate_data_directory(data_dir, record_history=False)
                 offers = _safe_load_offers(data_dir)
                 export_common_format_json(offers, data_dir / "offres_format_commun.json")
                 generate_interactive_html_portal(offers, data_dir / "portail_ti_jobtailor.html")
@@ -1746,14 +1842,18 @@ def create_web_handler(
                 return
 
             if route == "/api/clean-cache":
+                if not self._ensure_no_active_collection():
+                    return
                 st = clean_cache(cache_dir=cache_dir, data_dir=data_dir)
+                corrupt_count = int(st.get("corrompues", 0) or 0)
+                corrupt_note = f", {corrupt_count} corrompue(s)" if corrupt_count else ""
                 self._send_json(
                     {
                         "ok": True,
                         "stats": st,
                         "message": (
                             f"Nettoyage du cache terminé : {st['pages_supprimees']} page(s) supprimée(s) "
-                            f"({st['disparues']} disparue(s), {st['expirees']} expirée(s)), "
+                            f"({st['disparues']} disparue(s), {st['expirees']} expirée(s){corrupt_note}), "
                             f"{st['mo_liberes']:.2f} Mo libérés."
                         ),
                     }
@@ -1761,6 +1861,8 @@ def create_web_handler(
                 return
 
             if route == "/api/purge":
+                if not self._ensure_no_active_collection():
+                    return
                 keep_history = bool(body.get("keep_history", False))
                 removed = purge_generated_outputs(data_dir, cache_dir, purge_cache=True, keep_history=keep_history)
                 self._send_json(
@@ -1826,7 +1928,18 @@ def run_web_server(
     project_dir: Path = PROJECT_DIR,
 ) -> None:
     """Démarre le serveur Web interactif local."""
-    handler = create_web_handler(data_dir=data_dir, cache_dir=cache_dir, project_dir=project_dir)
+    norm_host = _extract_hostname_from_netloc(host)
+    if norm_host not in ("127.0.0.1", "localhost", "::1"):
+        print(
+            f"[AVERTISSEMENT SÉCURITÉ] Le serveur écoute sur '{host}' (hors loopback). "
+            "N'exposez pas cette interface locale sur un réseau public non fiable."
+        )
+    handler = create_web_handler(
+        data_dir=data_dir,
+        cache_dir=cache_dir,
+        project_dir=project_dir,
+        allowed_hosts={norm_host} if norm_host else None,
+    )
     server = ThreadingHTTPServer((host, port), handler)
     url = f"http://{host}:{server.server_address[1]}"
     print(f"\n=== VUE WEB INTERACTIVE DÉMARRÉE : {url} ===")

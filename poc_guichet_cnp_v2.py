@@ -26,6 +26,7 @@ import time  # conservé pour compatibilité avec les tests patchant `poc_guiche
 from typing import Optional
 
 from cache_http import (
+    AccessBlockedError,
     _cache_file_for_url,
     _is_offer_detail_url,
     check_robots_permission,
@@ -186,10 +187,12 @@ def main() -> None:
 
     if args.nettoyer_cache:
         stats_cache = clean_cache(CACHE_DIR, DATA_DIR)
+        corrupt_cnt = int(stats_cache.get("corrompues", 0) or 0)
+        corrupt_str = f", {corrupt_cnt} corrompue(s)" if corrupt_cnt else ""
         print(
             f"\n=== NETTOYAGE DU CACHE ===\n"
             f"  Pages supprimées : {stats_cache['pages_supprimees']} "
-            f"({stats_cache['disparues']} disparue(s), {stats_cache['expirees']} expirée(s))\n"
+            f"({stats_cache['disparues']} disparue(s), {stats_cache['expirees']} expirée(s){corrupt_str})\n"
             f"  Espace libéré    : {stats_cache['mo_liberes']:.2f} Mo ({stats_cache['octets_liberes']} octets)"
         )
         if not (
@@ -226,7 +229,7 @@ def main() -> None:
             return
 
     if args.consolider_data:
-        report = consolidate_data_directory(DATA_DIR)
+        report = consolidate_data_directory(DATA_DIR, record_history=False)
         print(
             f"Consolidation hors ligne terminée : {report['total_offres_unifiees_ti']} offres TI 2026 uniques "
             f"(intra: {report['deduplication']['doublons_intra_fusionnes']}, "
