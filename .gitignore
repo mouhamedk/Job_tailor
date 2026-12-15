@@ -18,8 +18,7 @@ ma_lettre*
 *cv_personnel*
 *lettre_personnelle*
 candidature_*/
-*.pdf
-*.docx
+sortie_*/
 
 # Environnements virtuels & variables locales
 .venv/

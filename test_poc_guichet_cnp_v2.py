@@ -1050,16 +1050,16 @@ class TestPocGuichetCnpV2(unittest.TestCase):
         self.assertFalse(off.est_stage)
         self.assertEqual(off.niveau_seniorite, "Senior")
 
-    def test_get_cached_or_fetch_retries_transient_timeout_and_429(self) -> None:
+    def test_get_cached_or_fetch_retries_transient_timeout_and_5xx(self) -> None:
         import requests
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             c_dir = Path(tmp_dir)
             ok_resp = MagicMock(text="<html>ok</html>", status_code=200)
             ok_resp.raise_for_status = MagicMock()
-            rate_resp = MagicMock(status_code=429, headers={"Retry-After": "0"})
+            srv_err_resp = MagicMock(status_code=503, headers={})
             session = MagicMock()
-            session.get.side_effect = [requests.Timeout("slow"), rate_resp, ok_resp]
+            session.get.side_effect = [requests.Timeout("slow"), srv_err_resp, ok_resp]
 
             with patch("poc_guichet_cnp_v2.time.sleep"):
                 html_out, from_cache = get_cached_or_fetch(
@@ -1071,6 +1071,28 @@ class TestPocGuichetCnpV2(unittest.TestCase):
             self.assertFalse(from_cache)
             self.assertEqual(html_out, "<html>ok</html>")
             self.assertEqual(session.get.call_count, 3)
+
+    def test_get_cached_or_fetch_stops_immediately_on_403_and_429(self) -> None:
+        from cache_http import AccessBlockedError
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            c_dir = Path(tmp_dir)
+            for code in (401, 403, 429):
+                blocked_resp = MagicMock(status_code=code, headers={"Retry-After": "120"})
+                session = MagicMock()
+                session.get.return_value = blocked_resp
+                with patch("poc_guichet_cnp_v2.time.sleep"):
+                    with self.assertRaises(AccessBlockedError) as ctx:
+                        get_cached_or_fetch(
+                            session,
+                            f"https://example.com/blocked-{code}",
+                            cache_dir=c_dir,
+                            delay=0.0,
+                            use_cache=False,
+                            max_retries=3,
+                        )
+                self.assertEqual(ctx.exception.status_code, code)
+                self.assertEqual(session.get.call_count, 1)
 
     def test_vue_web_endpoints_offline(self) -> None:
         import threading
@@ -1113,6 +1135,10 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                 base = f"http://127.0.0.1:{port}"
                 html_page = urllib.request.urlopen(f"{base}/").read().decode("utf-8")
                 self.assertIn("Jobs-Insights", html_page)
+                import re as _re
+                m_csrf = _re.search(r'<meta name="csrf-token" content="([^"]+)"', html_page)
+                self.assertIsNotNone(m_csrf)
+                csrf_token = m_csrf.group(1)
 
                 ov = json.loads(urllib.request.urlopen(f"{base}/api/overview").read().decode("utf-8"))
                 self.assertEqual(ov["offers_count"], 1)
@@ -1123,7 +1149,7 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                 req_cv = urllib.request.Request(
                     f"{base}/api/cv-match",
                     data=json.dumps({"cv_text": "Étudiant DEC informatique Python FastAPI SQL", "top_n": 3}).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
                     method="POST",
                 )
                 cv_res = json.loads(urllib.request.urlopen(req_cv).read().decode("utf-8"))
@@ -1132,13 +1158,18 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                 req_let = urllib.request.Request(
                     f"{base}/api/letter-audit",
                     data=json.dumps({"letter_text": "Madame, Monsieur, Tech Québec Python FastAPI.", "offer_id": "ge-501"}).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
                     method="POST",
                 )
                 let_res = json.loads(urllib.request.urlopen(req_let).read().decode("utf-8"))
                 self.assertTrue(let_res["audit"]["mentionne_employeur"])
 
-                req_cons = urllib.request.Request(f"{base}/api/consolidate", data=b"{}", method="POST")
+                req_cons = urllib.request.Request(
+                    f"{base}/api/consolidate",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
+                    method="POST",
+                )
                 cons_res = json.loads(urllib.request.urlopen(req_cons).read().decode("utf-8"))
                 self.assertTrue(cons_res["ok"])
             finally:
@@ -1416,6 +1447,9 @@ class TestPocGuichetCnpV2(unittest.TestCase):
             thread.start()
             try:
                 base = f"http://127.0.0.1:{port}"
+                import re as _re
+                html_page = urllib.request.urlopen(f"{base}/").read().decode("utf-8")
+                csrf_token = _re.search(r'<meta name="csrf-token" content="([^"]+)"', html_page).group(1)
                 # 1. Recherche insensible aux accents + tri DEC croissant/décroissant
                 res_q = json.loads(urllib.request.urlopen(f"{base}/api/offers?q=quebec&sort=dec").read().decode("utf-8"))
                 self.assertEqual(res_q["total_matching"], 1)
@@ -1443,7 +1477,7 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                             "offer_id": "ge-20",
                         }
                     ).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
                     method="POST",
                 )
                 tailor_res = json.loads(urllib.request.urlopen(req_tailor).read().decode("utf-8"))
@@ -1454,6 +1488,477 @@ class TestPocGuichetCnpV2(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+    def test_vue_web_security_host_origin_csrf_content_type_and_lock(self) -> None:
+        from http.server import ThreadingHTTPServer
+        import re as _re
+        import threading
+        import time as _time
+        import urllib.error
+        import urllib.request
+        from vue_web import create_web_handler
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            c_dir.mkdir(parents=True, exist_ok=True)
+
+            handler = create_web_handler(data_dir=d_dir, cache_dir=c_dir, project_dir=Path(__file__).parent)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            port = server.server_address[1]
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                html_page = urllib.request.urlopen(f"{base}/").read().decode("utf-8")
+                csrf_token = _re.search(r'<meta name="csrf-token" content="([^"]+)"', html_page).group(1)
+
+                # 1. Host externe rejeté (DNS rebinding -> 403)
+                req_host = urllib.request.Request(f"{base}/api/overview", headers={"Host": "evil.example:8000"})
+                with self.assertRaises(urllib.error.HTTPError) as err_h:
+                    urllib.request.urlopen(req_host)
+                self.assertEqual(err_h.exception.code, 403)
+
+                # 2. POST sans Content-Type: application/json -> 415
+                req_ct = urllib.request.Request(
+                    f"{base}/api/clean-cache",
+                    data=b"{}",
+                    headers={"Content-Type": "text/plain", "X-CSRF-Token": csrf_token},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as err_ct:
+                    urllib.request.urlopen(req_ct)
+                self.assertEqual(err_ct.exception.code, 415)
+
+                # 3. POST sans jeton CSRF ou mauvais jeton -> 403
+                req_nocsrf = urllib.request.Request(
+                    f"{base}/api/purge",
+                    data=b'{"keep_history": true}',
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as err_csrf:
+                    urllib.request.urlopen(req_nocsrf)
+                self.assertEqual(err_csrf.exception.code, 403)
+
+                # 4. Origin externe sur POST -> 403 même avec CSRF valide
+                req_orig = urllib.request.Request(
+                    f"{base}/api/clean-cache",
+                    data=b"{}",
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-CSRF-Token": csrf_token,
+                        "Origin": "https://evil.example",
+                    },
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as err_orig:
+                    urllib.request.urlopen(req_orig)
+                self.assertEqual(err_orig.exception.code, 403)
+
+                # 5. Verrou anti-race: /api/purge et /api/consolidate refusés (409) pendant collecte active
+                blocker = threading.Event()
+
+                def _slow_collect(**_kwargs: object) -> dict[str, object]:
+                    blocker.wait(timeout=2.0)
+                    return {"total_offres_unifiees_ti": 0}
+
+                with patch("vue_web.run_autonomous_full_collection", side_effect=_slow_collect):
+                    req_start = urllib.request.Request(
+                        f"{base}/api/collecte-start",
+                        data=b'{"sans_cache": false}',
+                        headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
+                        method="POST",
+                    )
+                    st_res = json.loads(urllib.request.urlopen(req_start).read().decode("utf-8"))
+                    self.assertTrue(st_res["ok"])
+                    _time.sleep(0.05)
+
+                    req_purge = urllib.request.Request(
+                        f"{base}/api/purge",
+                        data=b'{"keep_history": true}',
+                        headers={"Content-Type": "application/json", "X-CSRF-Token": csrf_token},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as err_lock:
+                        urllib.request.urlopen(req_purge)
+                    self.assertEqual(err_lock.exception.code, 409)
+
+                    blocker.set()
+                    _time.sleep(0.1)
+            finally:
+                server.shutdown()
+                server.server_close()
+
+    def test_robots_permission_fail_closed_and_404_fallback(self) -> None:
+        import requests
+        from cache_http import check_robots_permission
+
+        for status in (403, 500, 503):
+            session = MagicMock()
+            session._robots_cache = {}
+            session.get.return_value = MagicMock(status_code=status, text="")
+            ok, _ = check_robots_permission(session, "https://blocked.example", "https://blocked.example/jobs", default_delay=2.0)
+            self.assertFalse(ok)
+
+        session_err = MagicMock()
+        session_err._robots_cache = {}
+        session_err.get.side_effect = requests.Timeout("timeout")
+        ok_err, _ = check_robots_permission(session_err, "https://down.example", "https://down.example/jobs", default_delay=2.0)
+        self.assertFalse(ok_err)
+
+        session_404 = MagicMock()
+        session_404._robots_cache = {}
+        session_404.get.return_value = MagicMock(status_code=404, text="")
+        ok_404, d_404 = check_robots_permission(session_404, "https://no-robots.example", "https://no-robots.example/jobs", default_delay=2.0)
+        self.assertTrue(ok_404)
+        self.assertEqual(d_404, 2.0)
+
+    def test_extract_tech_skills_ignores_negations_and_aliases(self) -> None:
+        text = (
+            "Expérience avec ReactJS, Mongo et réseau Cisco sans fil. "
+            "Aucune connaissance de Python requise. Pas besoin de Docker ni de Kubernetes. Go n'est pas requis."
+        )
+        skills = extract_tech_skills(text)
+        self.assertIn("React", skills)
+        self.assertIn("MongoDB", skills)
+        self.assertIn("Cybersécurité (SIEM / SOC)", skills)
+        self.assertNotIn("Python", skills)
+        self.assertNotIn("Docker", skills)
+        self.assertNotIn("Kubernetes", skills)
+        self.assertNotIn("Go", skills)
+
+    def test_cv_honesty_no_fake_dec_intermediaire_and_no_keyword_stuffing_win(self) -> None:
+        from assistant_et_interface import match_cv_with_offer
+
+        raw_profile = build_candidate_profile_from_text("Développeur logiciel\nCompétences : Python, FastAPI, PostgreSQL")
+        self.assertEqual(raw_profile.niveau_etudes, "Non précisé dans le CV")
+        self.assertEqual(raw_profile.niveau_seniorite, "Non précisé dans le CV")
+
+        empty_profile = build_candidate_profile_from_text("Bonjour, je cherche un travail dans un commerce local.")
+        self.assertEqual(empty_profile.competences, [])
+        self.assertEqual(empty_profile.domaine_principal, "Aucun domaine TI détecté")
+        self.assertEqual(empty_profile.niveau_etudes, "Non précisé dans le CV")
+        self.assertEqual(empty_profile.niveau_seniorite, "Non précisé dans le CV")
+
+        offer = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-888",
+                source_id="888",
+                url="https://example.com/888",
+                titre="Développeur Python Backend",
+                entreprise="Randstad Technologies",
+                lieu="Québec (QC)",
+                source="guichet-emplois",
+                competences_cles=["Python", "FastAPI", "PostgreSQL", "Docker", "Git"],
+                missions_cles=["Build and maintain backend API services with our engineering team"],
+                description="Développement API backend Python FastAPI PostgreSQL Docker Git.",
+            )
+        )
+        offer_no_skills = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-889",
+                source_id="889",
+                url="https://example.com/889",
+                titre="Technicien informatique",
+                entreprise="Entreprise Test",
+                lieu="Québec (QC)",
+                competences_cles=[],
+                description="Support informatique général.",
+            )
+        )
+        empty_match = match_cv_with_offer(empty_profile, offer_no_skills)
+        self.assertLessEqual(empty_match.score_ats, 10)
+
+        keyword_dump_profile = build_candidate_profile_from_text("Python FastAPI PostgreSQL Docker Git")
+        real_cv_profile = build_candidate_profile_from_text(
+            "Jean Tremblay\nÉtudiant DEC en informatique — Recherche de stage\n"
+            "- Projet : Conception d'une API REST complète en Python FastAPI avec PostgreSQL, Docker et Git.\n"
+            "- Expérience : Développement de tests unitaires automatisés et déploiement Linux."
+        )
+        dump_match = match_cv_with_offer(keyword_dump_profile, offer)
+        real_match = match_cv_with_offer(real_cv_profile, offer)
+        self.assertLessEqual(dump_match.score_ats, 62)
+        self.assertGreater(real_match.score_ats, dump_match.score_ats)
+
+        empty_letter = generate_tailored_cover_letter("Bonjour je suis motivé", offer)
+        self.assertNotIn("rigoureuse et orientée résultats", empty_letter.lettre_texte)
+        self.assertNotIn("Collégial (DEC", empty_letter.lettre_texte)
+        self.assertNotIn("développement logiciel, bases de données et infrastructure TI", empty_letter.lettre_texte)
+        self.assertNotIn("Build and maintain backend API", empty_letter.lettre_texte)
+        self.assertIn("[À compléter", empty_letter.lettre_texte)
+        self.assertTrue(any("agence/cabinet de recrutement" in a or "cabinet/agence" in a for a in empty_letter.alertes_honnetete))
+
+    def test_merge_rule_blocks_same_source_and_hub_chaining(self) -> None:
+        from pipeline import is_cross_source_duplicate, unify_and_deduplicate_offers
+
+        ge1 = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-1",
+                source_id="1",
+                source="guichet-emplois",
+                url="https://www.guichetemplois.gc.ca/offredemploi/1",
+                titre="Développeur Python",
+                entreprise="Tech Québec",
+                ville="Québec",
+            )
+        )
+        ge2 = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-2",
+                source_id="2",
+                source="guichet-emplois",
+                source_partenaire="workopolis",
+                url="https://www.guichetemplois.gc.ca/offredemploi/2",
+                titre="Développeur Python",
+                entreprise="Tech Québec",
+                ville="Québec",
+            )
+        )
+        self.assertFalse(is_cross_source_duplicate(ge1, ge2))
+        ge_res, _ = unify_and_deduplicate_offers([ge1, ge2])
+        self.assertEqual(len(ge_res), 2)
+
+        tc1 = enrich_offer_metadata(
+            JobBankOffer(
+                id="tc-1",
+                source_id="1",
+                source="talent-canada",
+                url="https://ca.talent.com/job/1",
+                titre="Développeur Full Stack",
+                entreprise="Acme TI",
+                ville="Montréal",
+                description="Développement Web React Node.js et SQL en équipe agile.",
+            )
+        )
+        ji1 = enrich_offer_metadata(
+            JobBankOffer(
+                id="ji-1",
+                source_id="1",
+                source="jobillico",
+                url="https://www.jobillico.com/job/1",
+                titre="Développeur Full Stack",
+                entreprise="Acme TI",
+                ville="Montréal",
+            )
+        )
+        ji2 = enrich_offer_metadata(
+            JobBankOffer(
+                id="ji-2",
+                source_id="2",
+                source="jobillico",
+                url="https://www.jobillico.com/job/2",
+                titre="Développeur Full Stack",
+                entreprise="Acme TI",
+                ville="Montréal",
+            )
+        )
+        hub_res, hub_stats = unify_and_deduplicate_offers([tc1, ji1, ji2])
+        self.assertEqual(len(hub_res), 2)
+        self.assertEqual(hub_stats["doublons_inter_fusionnes"], 1)
+
+    def test_offline_consolidation_preserves_history_and_failed_sources_not_disappeared(self) -> None:
+        from pipeline import compare_with_previous_offers, consolidate_data_directory
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            (d_dir / "offres_guichet_emplois.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ge-100",
+                            "source_id": "100",
+                            "url": "https://www.guichetemplois.gc.ca/offredemploi/100",
+                            "titre": "Développeur Python",
+                            "entreprise": "Alpha TI",
+                            "lieu": "Québec (QC)",
+                            "date_publication": "2026-11-10",
+                            "description": "Développement Python.",
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            consolidate_data_directory(d_dir, record_history=True)
+
+            # Collecte 2 simulée avec nouvel ajout ge-200 et jb-300
+            (d_dir / "offres_guichet_emplois.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ge-100",
+                            "source_id": "100",
+                            "url": "https://www.guichetemplois.gc.ca/offredemploi/100",
+                            "titre": "Développeur Python",
+                            "entreprise": "Alpha TI",
+                            "lieu": "Québec (QC)",
+                            "date_publication": "2026-11-10",
+                            "description": "Développement Python.",
+                        },
+                        {
+                            "id": "ge-200",
+                            "source_id": "200",
+                            "url": "https://www.guichetemplois.gc.ca/offredemploi/200",
+                            "titre": "Analyste cybersécurité",
+                            "entreprise": "Secur TI",
+                            "lieu": "Québec (QC)",
+                            "date_publication": "2026-12-01",
+                            "description": "Sécurité réseau.",
+                        },
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            consolidate_data_directory(d_dir, record_history=True)
+
+            # Reconsolidation hors ligne (record_history=False) : ne doit NI dupliquer l'historique NI effacer nouvelle=True
+            consolidate_data_directory(d_dir, record_history=False)
+            unified = json.loads((d_dir / "offres_unifiees.json").read_text(encoding="utf-8"))
+            by_id = {o["id"]: o for o in unified}
+            self.assertTrue(by_id["ge-200"]["nouvelle"])
+            with (d_dir / "historique-collectes.csv").open(encoding="utf-8-sig", newline="") as f:
+                hist_rows = list(csv.DictReader(f, delimiter=";"))
+            self.assertEqual(len(hist_rows), 2)
+
+            # Simulation d'une panne guichet-emplois (excluded_sources={"guichet-emplois"}) : ge-100/ge-200 absentes mais NON disparues
+            diff_err = compare_with_previous_offers(unified, [], excluded_sources={"guichet-emplois"})
+            self.assertIsNotNone(diff_err)
+            self.assertEqual(diff_err["nb_disparues"], 0)
+            self.assertEqual(diff_err["sources_exclues_erreur"], ["guichet-emplois"])
+
+    def test_clean_cache_preserves_valid_rejected_pages_and_counts_corrupt(self) -> None:
+        from cache_http import _cache_file_for_url, clean_cache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            c_dir.mkdir(parents=True, exist_ok=True)
+            now = 1_760_000_000.0
+
+            (d_dir / "offres_unifiees.json").write_text("[]", encoding="utf-8")
+            gone_url = "https://example.com/disappeared/999"
+            kept_rejected_url = "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/44444"
+            expired_url = "https://example.com/old/111"
+
+            (d_dir / "rapport_collecte.json").write_text(
+                json.dumps({"changements_depuis_precedente": {"disparues": [{"url": gone_url}]}}),
+                encoding="utf-8",
+            )
+            _cache_file_for_url(kept_rejected_url, c_dir).write_text(
+                json.dumps({"url": kept_rejected_url, "fetched_at": now - 600, "content": "offres hors-TI gardées 24h"}),
+                encoding="utf-8",
+            )
+            _cache_file_for_url(gone_url, c_dir).write_text(
+                json.dumps({"url": gone_url, "fetched_at": now - 600, "content": "disparue"}),
+                encoding="utf-8",
+            )
+            _cache_file_for_url(expired_url, c_dir).write_text(
+                json.dumps({"url": expired_url, "fetched_at": now - 90000, "content": "expirée"}),
+                encoding="utf-8",
+            )
+            corrupt_path = c_dir / "corrupt_entry.json"
+            corrupt_path.write_text("{json invalide", encoding="utf-8")
+
+            st = clean_cache(cache_dir=c_dir, data_dir=d_dir, ttl_seconds=86400, now=now)
+            self.assertEqual(st["disparues"], 1)
+            self.assertEqual(st["expirees"], 1)
+            self.assertEqual(st["corrompues"], 1)
+            self.assertEqual(st["pages_supprimees"], 3)
+            self.assertTrue(_cache_file_for_url(kept_rejected_url, c_dir).exists())
+            self.assertFalse(corrupt_path.exists())
+
+    def test_docx_zip_bomb_streaming_and_pdf_page_limit(self) -> None:
+        import io
+        from assistant_et_interface import MAX_DOCX_XML_BYTES, extract_text_from_docx_bytes, extract_text_from_pdf_bytes
+
+        # 1. Faux ZIP dépassant MAX_DOCX_XML_BYTES lors de la lecture en flux
+        oversized_xml = b"<w:document>" + (b"a" * (MAX_DOCX_XML_BYTES + 1024)) + b"</w:document>"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("word/document.xml", oversized_xml)
+        with self.assertRaises(ValueError):
+            extract_text_from_docx_bytes(buf.getvalue())
+
+        # 2. PDF > 30 pages rejeté par la limite anti-DoS
+        fake_reader = MagicMock()
+        fake_reader.pages = [MagicMock() for _ in range(31)]
+        with patch("pypdf.PdfReader", return_value=fake_reader):
+            with self.assertRaises(ValueError) as ctx_pdf:
+                extract_text_from_pdf_bytes(b"%PDF-1.4 mock")
+            self.assertIn("30 pages", str(ctx_pdf.exception))
+
+    def test_run_autonomous_collection_circuit_breaks_source_on_429(self) -> None:
+        from pipeline import run_autonomous_full_collection
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            c_dir.mkdir(parents=True, exist_ok=True)
+
+            # Ancien snapshot avec une offre Guichet-Emplois existante
+            (d_dir / "offres_unifiees.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ge-700",
+                            "source_id": "700",
+                            "source": "guichet-emplois",
+                            "url": "https://www.guichetemplois.gc.ca/offredemploi/700",
+                            "titre": "Développeur Python",
+                            "entreprise": "Alpha",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            class _FakeResp:
+                def __init__(self, status_code: int, text: str = "", headers: dict | None = None) -> None:
+                    self.status_code = status_code
+                    self.text = text
+                    self.headers = headers or {}
+
+                def raise_for_status(self) -> None:
+                    if self.status_code >= 400:
+                        import requests
+                        raise requests.HTTPError(response=self)
+
+            calls: list[str] = []
+
+            def _fake_get(url: str, timeout: int = 15):
+                calls.append(url)
+                if url.endswith("/robots.txt"):
+                    return _FakeResp(200, "User-agent: *\nAllow: /\nCrawl-delay: 0\n")
+                if "guichetemplois.gc.ca" in url:
+                    return _FakeResp(429, "Too Many Requests", headers={"Retry-After": "60"})
+                return _FakeResp(200, "<html></html>")
+
+            with patch("pipeline.requests.Session.get", side_effect=_fake_get), patch("cache_http.time.sleep"):
+                rep = run_autonomous_full_collection(
+                    data_dir=d_dir,
+                    cache_dir=c_dir,
+                    guichet_pages=3,
+                    jobboom_pages=1,
+                    delay=0.0,
+                    use_cache=False,
+                )
+
+            ge_info = rep["respect_sources"]["guichet-emplois"]
+            self.assertTrue(ge_info["acces_bloque"])
+            self.assertEqual(ge_info["statut_blocage"], 429)
+            self.assertFalse(ge_info["collecte_reussie"])
+            # Arrêt immédiat sur la 1re page 429 : pas d'acharnement ni de retries sur GE
+            ge_non_robots = [u for u in calls if "guichetemplois.gc.ca" in u and not u.endswith("/robots.txt")]
+            self.assertEqual(len(ge_non_robots), 1)
+            # L'offre ge-700 précédente ne doit pas être signalée « disparue » à cause du blocage 429
+            ch = rep["changements_depuis_precedente"]
+            self.assertEqual(ch["nb_disparues"], 0)
+            self.assertIn("guichet-emplois", ch["sources_exclues_erreur"])
 
 
 if __name__ == "__main__":

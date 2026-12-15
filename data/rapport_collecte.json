@@ -1,12 +1,12 @@
 {
-  "date_generation": "2026-12-14T16:25:25.109473+00:00",
+  "date_generation": "2026-12-15T06:50:18.281103+00:00",
   "auteur": "Mamadou — JobTailor",
-  "total_offres_unifiees_ti": 249,
+  "total_offres_unifiees_ti": 245,
   "deduplication": {
-    "total_entree": 256,
+    "total_entree": 252,
     "doublons_intra_fusionnes": 0,
     "doublons_inter_fusionnes": 7,
-    "total_unifie": 249
+    "total_unifie": 245
   },
   "doublons_exemples": [
     "jb-3732896 (aussi publié sur : ji-17767182)",
@@ -19,8 +19,8 @@
   ],
   "collecte_par_source": {
     "guichet-emplois": {
-      "brutes_lues": 65,
-      "retenues_ti_cnp": 65,
+      "brutes_lues": 61,
+      "retenues_ti_cnp": 61,
       "rejetees_hors_ti": 0,
       "rejetees_pre_2026_ou_expirees": 0
     },
@@ -52,7 +52,7 @@
   "repartition_sources_unifiees": {
     "talent-canada": 75,
     "jobboom": 69,
-    "guichet-emplois": 65,
+    "guichet-emplois": 61,
     "jobillico": 36,
     "remotive": 4
   },
@@ -61,28 +61,28 @@
     "22220 - Techniciens de réseaux informatiques": 37,
     "22221 - Agents de soutien aux utilisateurs": 32,
     "21211 - Spécialistes des données": 29,
-    "21222 - Spécialistes en informatique": 18,
     "21231 - Ingénieurs et concepteurs en logiciel": 18,
-    "21234 - Développeurs et programmeurs Web": 14,
+    "21222 - Spécialistes en informatique": 17,
+    "21234 - Développeurs et programmeurs Web": 13,
     "21220 - Spécialistes en cybersécurité": 12,
     "21221 - Spécialistes des systèmes d'affaires": 11,
     "20012 - Gestionnaires des systèmes informatiques": 9,
-    "21223 - Analystes de bases de données et administrateurs de données": 6,
+    "21223 - Analystes de bases de données et administrateurs de données": 5,
     "21230 - Développeurs de systèmes informatiques et programmeurs": 4,
     "22222 - Évaluateurs de systèmes informatiques": 3,
-    "21233 - Concepteurs Web": 2
+    "21233 - Concepteurs Web": 1
   },
   "repartition_domaines_ti": {
-    "tech_backend": 91,
+    "tech_backend": 90,
     "tech_support": 73,
-    "data_ia": 45,
+    "data_ia": 44,
     "devops_cloud": 21,
     "cybersecurite": 12,
-    "tech_frontend": 7
+    "tech_frontend": 5
   },
   "repartition_regions_administratives_qc": {
-    "Montréal": 132,
-    "Capitale-Nationale": 43,
+    "Montréal": 129,
+    "Capitale-Nationale": 42,
     "Montérégie": 24,
     "Chaudière-Appalaches": 15,
     "Hors QC / Télétravail": 9,
@@ -96,25 +96,25 @@
     "Côte-Nord": 1
   },
   "repartition_niveaux_seniorite": {
-    "Intermédiaire": 124,
+    "Intermédiaire": 120,
     "Senior": 97,
     "Junior / DEC": 25,
     "Étudiant / Stage": 3
   },
   "repartition_statuts_stage": {
-    "not_indicated": 246,
+    "not_indicated": 242,
     "confirmed_stage": 3
   },
   "repartition_modalites": {
-    "Hybride": 77,
-    "Sur place": 60,
+    "Hybride": 75,
+    "Sur place": 58,
     "Non spécifié": 56,
     "Télétravail": 54,
     "Sur la route": 2
   },
   "origines_code_cnp": {
     "titre": 184,
-    "officiel": 65
+    "officiel": 61
   },
   "top_technologies_ti": {
     "SQL": 79,
@@ -129,15 +129,15 @@
     "Git": 40,
     "ServiceNow / Jira / ITIL": 40,
     "SQL Server / Oracle": 37,
-    "Linux": 34,
     "AWS": 33,
+    "Linux": 33,
     "Microsoft 365 / SharePoint": 32,
     "Java": 31,
     "JavaScript": 30,
     "Cybersécurité (SIEM / SOC)": 30,
     "C#": 29,
-    ".NET": 25,
     "SAP / ERP": 25,
+    ".NET": 23,
     "Power BI / Tableau": 23,
     "Docker": 21,
     "Kubernetes": 18,
@@ -148,14 +148,14 @@
     "Mobile (iOS / Android)": 16,
     "HTML/CSS": 16
   },
-  "score_pertinence_dec_moyen": 59.5,
+  "score_pertinence_dec_moyen": 59.7,
   "offres_avec_coordonnees_gps": 75,
-  "offres_avec_salaire_chiffre": 79,
-  "offres_avec_description_non_vide": 249,
-  "offres_avec_description_complete": 246,
+  "offres_avec_salaire_chiffre": 75,
+  "offres_avec_description_non_vide": 245,
+  "offres_avec_description_complete": 242,
   "offres_resume_partenaire_seul": 3,
-  "offres_avec_competences_detectees": 216,
-  "offres_sans_competence_detectee": 33,
+  "offres_avec_competences_detectees": 213,
+  "offres_sans_competence_detectee": 32,
   "artefacts_encodage_restants": 0,
   "respect_sources": {
     "guichet-emplois": {

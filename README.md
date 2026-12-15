@@ -2,7 +2,7 @@
 
 **Auteur :** Mamadou (`mouhamedk`)  
 **Dépôt :** `https://github.com/mouhamedk/Job_tailor`  
-**Date de mise à jour :** 14 décembre 2026
+**Date de mise à jour :** 15 décembre 2026
 
 **JobTailor** est une application Python complète (CLI + interface Web locale + portail HTML autonome) qui collecte de manière respectueuse des offres d'emploi et de stage en TI sur **5 plateformes québécoises et canadiennes**, vérifie et assainit les données **sans jamais inventer de compétences**, classe les offres selon le CV du candidat (`.pdf`, `.docx`, `.txt`, `.md`, `.json`), et génère un **plan d'adaptation du CV** ainsi qu'une **lettre de motivation personnalisée** (*Vous / Moi / Nous*) prête à copier ou télécharger.
 
@@ -12,33 +12,33 @@
 
 | Fichier / dossier | Rôle |
 | --- | --- |
-| [`vue_web.py`](vue_web.py) | **Application Web candidate** (`http://127.0.0.1:8000`) : explorateur paginé, filtres complets, favoris, assistant CV/Lettre (Copier / Télécharger `.md` & `.txt`) et onglet Diagnostic/Collecte. |
+| [`vue_web.py`](vue_web.py) | **Application Web candidate** (`http://127.0.0.1:8000`) durcie (`Host` local, `Origin`, `Content-Type: application/json`, jeton `X-CSRF-Token`, verrou anti-race `409`) : explorateur paginé, filtres, favoris, assistant CV/Lettre et onglet Diagnostic. |
 | [`poc_guichet_cnp_v2.py`](poc_guichet_cnp_v2.py) | Point d'entrée CLI unifié (`--web`, `--collecte-complete`, `--consolider-data`, `--filtrer`, `--cv`, `--lettre`, `--exporter-candidature`, `--nouveautes`, `--verifier`, `--nettoyer-cache`, `--purger`). |
 | [`modele.py`](modele.py) | Schéma canonique `JobBankOffer` (44 champs avec traçabilité `origine_cnp`, `description_complete`, `doublons`, `nouvelle`). |
-| [`cache_http.py`](cache_http.py) | Cache disque 24 h (`cache/`), retries réseau (`Timeout`/`429`/`5xx`), vérification `robots.txt` mise en cache par session et `--nettoyer-cache`. |
+| [`cache_http.py`](cache_http.py) | Cache disque 24 h atomique (`cache/`), arrêt immédiat sans retry sur `401/403/429` (`AccessBlockedError`), retries limités (`Timeout`/`5xx`), `robots.txt` strict (fail-closed sauf `404`) et `--nettoyer-cache`. |
 | [`collecteurs/`](collecteurs/__init__.py) | 5 collecteurs spécialisés (`guichet_emplois.py`, `jobboom.py`, `talent.py`, `jobillico.py`, `remotive.py`) + utilitaires partagés (`commun.py`). |
-| [`enrichissement.py`](enrichissement.py) | Nettoyage d'encodage, classification des **14 codes CNP 2021 TI** (sans code forcé par défaut), détection vérifiée de **49 technologies TI** (0 compétence inventée), 6 sous-domaines TI, salaires, séniorité et **17 régions du Québec** via [`regions_quebec.csv`](regions_quebec.csv). |
-| [`pipeline.py`](pipeline.py) | Orchestration respectueuse des sources, regroupement des annonces partenaires multi-villes répétées, fusion inter-sources (`doublons`), historique CSV (`data/historique-collectes.csv`), exports et 21 contrôles `--verifier`. |
-| [`assistant_et_interface.py`](assistant_et_interface.py) | Lecture `.pdf`/`.docx`/`.txt`/`.md`/`.json`, filtres multi-critères, score ATS (`/100`), plan structuré d'adaptation du CV, génération/révision de lettre *Vous / Moi / Nous*, format commun (`JobOffer` 18 champs) et portail HTML statique. |
-| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **35 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML). |
+| [`enrichissement.py`](enrichissement.py) | Nettoyage d'encodage, classification des **14 codes CNP 2021 TI** (sans code forcé par défaut), détection vérifiée des technos TI en ignorant les négations (« aucune connaissance de… », 0 compétence inventée), salaires, séniorité et **17 régions du Québec** via [`regions_quebec.csv`](regions_quebec.csv). |
+| [`pipeline.py`](pipeline.py) | Orchestration avec coupe-circuit par source sur `401/403/429`, fusion inter-sources sans chaînage ni fusion intra-site, historique séparé de `--consolider-data`, écritures atomiques et contrôles `--verifier`. |
+| [`assistant_et_interface.py`](assistant_et_interface.py) | Lecture bornée `.pdf` (max 30 pages) / `.docx` (anti zip-bomb en flux) / `.txt` / `.md` / `.json`, filtres multi-critères, **Score d'adéquation (mots-clés & profil)** (`/100`), plan CV sans invention de diplôme/séniorité, lettre *Vous / Moi / Nous*, format commun (`JobOffer`) et portail HTML statique. |
+| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **45 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML + tests sécurité Web/HTTP/anti-hallucination). |
 
 ---
 
-## 2. Jeu de données vérifié (collecte du 14 décembre 2026)
+## 2. Jeu de données vérifié (consolidé le 15 décembre 2026)
 
 | Source | Offres retenues | Mode de collecte & conformité |
 | --- | :-: | --- |
-| **Talent.com Canada** | **75** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` vérifié, délai `2.0 s`) |
-| **Jobboom Québec** | **69** | Catégorie TI `_i10lfr` + JSON-LD `JobPosting` (`robots.txt` vérifié, délai `2.0 s`) |
-| **Guichet-Emplois Canada** | **65** | Recherche CNP TI (`fsrc=16` direct priorisé + page générale), `span.aa_jobbank_job_noccode` (`robots.txt` vérifié, `Crawl-delay: 5.0 s` appliqué) |
-| **Jobillico Québec** | **36** | Requêtes TI Québec + JSON-LD `JobPosting` (`robots.txt` vérifié, délai `2.0 s`) |
+| **Talent.com Canada** | **75** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` strict, délai `2.0 s`) |
+| **Jobboom Québec** | **69** | Catégorie TI `_i10lfr` + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
+| **Guichet-Emplois Canada** | **61** | Recherche CNP TI (`fsrc=16` direct priorisé + page générale), `span.aa_jobbank_job_noccode` (`robots.txt` strict, `Crawl-delay: 5.0 s` appliqué) |
+| **Jobillico Québec** | **36** | Requêtes TI Québec + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
 | **Remotive API** | **4** | API publique télétravail Canada, plafond strict **≤ 2 requêtes par passe** + cache 24 h |
-| **Total unifié (`data/offres_unifiees.json`)** | **249** | Après **7 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-14** |
+| **Total unifié (`data/offres_unifiees.json`)** | **245** | Après **7 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-15** |
 
 Indicateurs de qualité mesurés par `--verifier` (**21/21 PASS**) :
-- **246 / 249 (98,8 %)** disposent d'une description complète (les `3` restantes sont clairement signalées comme `Résumé partenaire`).
-- **216 / 249** mentionnent explicitement des compétences techniques ; les **33** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
-- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **249 / 249** conformes au format commun `JobOffer` (18 champs).
+- **242 / 245 (98,8 %)** disposent d'une description complète (les `3` restantes sont clairement signalées comme `Résumé partenaire`).
+- **213 / 245** mentionnent explicitement des compétences techniques ; les **32** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
+- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **245 / 245** conformes au format commun `JobOffer` (18 champs).
 
 ---
 
@@ -59,7 +59,7 @@ python poc_guichet_cnp_v2.py --web
 ### Commandes CLI principales
 
 ```powershell
-# Analyser un CV (.pdf, .docx, .txt, .md, .json), obtenir le Top 5 ATS + plan CV + lettre personnalisée
+# Analyser un CV (.pdf, .docx, .txt, .md, .json), obtenir le Top 5 (Score d'adéquation) + plan CV + lettre personnalisée
 python poc_guichet_cnp_v2.py --cv cv_etudiant_dec_exemple.txt --top 5
 
 # Auditer et réviser une lettre existante pour une offre précise et exporter les livrables
@@ -80,7 +80,7 @@ python poc_guichet_cnp_v2.py --purger
 ### Suite de tests en une commande
 
 ```powershell
-# Mode rapide (~3 s, 100 % hors ligne) : 35 tests unitaires + consolidation + --verifier + filtres + CV/lettre
+# Mode rapide (~3 s, 100 % hors ligne) : 45 tests unitaires + consolidation + --verifier + filtres + CV/lettre
 .\tester_tout.ps1
 
 # Mode complet (purge totale + collecte live respectueuse sans cache + vérification)

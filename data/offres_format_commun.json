@@ -400,52 +400,6 @@
     "date_extraction": "2026-12-14T16:02:01.740772+00:00"
   },
   {
-    "id": "ge-50785214",
-    "titre": "consultant/consultante en informatique",
-    "entreprise": "Davidson Canada",
-    "lieu": "Montréal (QC)",
-    "province": "QC",
-    "pays": "Canada",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50785214",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "date_publication": "2026-11-23",
-    "type_poste": "Permanent Temps plein, 37,5 heures par semaine",
-    "modalite": "Hybride",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "description": "Études: Certificat ou diplôme. ou experience équivalente. Milieu de travail: Fournisseur de services informatiques. Tâches: Se concerter avec les clients pour déterminer les besoins. Documenter les exigences techniques afin de s'assurer que les produits, les processus et les solutions répondent aux besoins des entreprises. Concevoir, développer et implanter des systèmes informatiques. Participer à l'élaboration de recommandations sur les stratégies, les politiques, la gestion et la livraison en matière de systèmes d'information. Concevoir et mettre en oeuvre les politiques et les procédures liées au cycle de vie des logiciels. Effectuer des évaluations du contrôle de la qualité, les produits logiciels et les systèmes d'information. Tests d'utilisabilité. Exécuter des essais sur les logiciels d'application et les systèmes d'information et de télécommunication et documenter leurs résultats. Assurer la mise à jour et la maintenance des logiciels. Systèmes de gestion (sig ou bd): Angular.js. .NET. Domaine d'expérience de travail: Prestation de services informatiques. Conditions de travail et capacités physiques: Capacité à travailler de façon indépendante. Travail sous pression. Délais serrés. Souci du détail. Travail en position assise. Qualités personnelles: Excellente communication orale. Excellente communication écrite. Esprit d'initiative. Sens de l'organisation. Esprit d'équipe. Questions de sélection: Êtes-vous disponible pour commencer à la date indiquée dans l'offre d'emploi?. Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 1 an à moins de 2 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Prestations d'invalidité. Régime de soins de santé. Autres avantages: Apprentissage/formation payés par l'employeur. Autres avantages. Transport en commun subventionné.",
-    "competences_cles": [
-      ".NET",
-      "Angular"
-    ],
-    "salaire": "73 700,00 $ par année",
-    "date_extraction": "2026-12-14T16:02:01.742451+00:00"
-  },
-  {
-    "id": "ge-50785202",
-    "titre": "développeur Web/développeuse Web",
-    "entreprise": "Davidson Canada",
-    "lieu": "Montréal (QC)",
-    "province": "QC",
-    "pays": "Canada",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50785202",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "date_publication": "2026-11-23",
-    "type_poste": "Permanent Temps plein, 35 heures par semaine",
-    "modalite": "Hybride",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "description": "Études: Certificat ou diplôme. ou experience équivalente. Milieu de travail: Fournisseur de services informatiques. Tâches: Déterminer et documenter avec les clients les exigences du site Web. Développer l'architecture du site Web. Rédiger, modifier et tester le code relatif au site Web. Écrire, modifier, intégrer et mettre à l'essai le code des logiciels. Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée. Communiquer les problèmes techniques, les processus et les solutions. Prêter assistance dans le développement des spécifications logiques et techniques. Gérer des incidents. Systèmes de gestion (sig ou bd): .NET. Angular.js. Questions de sélection: Êtes-vous disponible pour commencer à la date indiquée dans l'offre d'emploi?. Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 1 an à moins de 2 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Prestations d'invalidité. Régime de soins de santé. Autres avantages: Apprentissage/formation payés par l'employeur. Autres avantages. Transport en commun subventionné.",
-    "competences_cles": [
-      ".NET",
-      "Angular"
-    ],
-    "salaire": "65 520,00 $ par année",
-    "date_extraction": "2026-12-14T16:02:01.743867+00:00"
-  },
-  {
     "id": "ge-50770807",
     "titre": "technicien/technicienne de soutien technique",
     "entreprise": "La Vie en Rose",
@@ -707,28 +661,6 @@
     "date_extraction": "2026-12-14T16:02:07.864591+00:00"
   },
   {
-    "id": "ge-50694102",
-    "titre": "administrateur/administratrice de base de données",
-    "entreprise": "Centre de communication de santé des capitales",
-    "lieu": "Québec (QC)",
-    "province": "QC",
-    "pays": "Canada",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50694102",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "date_publication": "2026-11-09",
-    "type_poste": "Permanent Temps plein, 35 heures par semaine",
-    "modalite": "Sur place",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "description": "Études: Maîtrise. Tâches: Recueillir des données pour identifier les domaines à améliorer dans l'infrastructure de TI d'une entreprise. Promulguer des mesures pour s'assurer que les utilisateurs non autorisés ne peuvent pas accéder aux données. Mettre en place l'infrastructure de TI pour permettre aux applications d'accéder aux bases de données. Concevoir et élaborer l'architecture des bases de données. Elaborer les politiques et procédures d'utilisation et d'accès au réseau, et pour la sauvegarde et la restauration des données. Systèmes de gestion (sig ou bd): Linux. Unix. Logiciel de réseautique. Matériel de réseautique. Sécurité de réseautique. Intégration des Applications d'Entreprise (IAE). Traitement et systèmes de données. Virtualisation. Questions de sélection: Êtes-vous disponible pour des quarts de travail ou du travail sur appel?. Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 5 ans ou plus. Options de conditions d'emploi: Sur appel. Jour. Autres avantages: Autres avantages.",
-    "competences_cles": [
-      "Linux"
-    ],
-    "salaire": "51,05 $ de l'heure",
-    "date_extraction": "2026-12-14T16:02:07.866058+00:00"
-  },
-  {
     "id": "ge-50650911",
     "titre": "développeur/développeuse de sites Web d'affaires électroniques",
     "entreprise": "Technucom",
@@ -786,26 +718,6 @@
     ],
     "salaire": "120 000,00 $ à 138 000,00 $ par année (à négocier)",
     "date_extraction": "2026-12-14T16:02:07.869234+00:00"
-  },
-  {
-    "id": "ge-50621260",
-    "titre": "concepteur Web/conceptrice Web",
-    "entreprise": "supramega",
-    "lieu": "Montréal (QC)",
-    "province": "QC",
-    "pays": "Canada",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50621260",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "date_publication": "2026-10-31",
-    "type_poste": "Permanent Temps plein, 35 heures par semaine",
-    "modalite": "Sur place",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "description": "Études: Certificat ou diplôme d'un collège, d'un cégep ou d'un autre établissement d'enseignement non universitaire d'un programme d'une durée de 3 mois à moins de 1 an. ou experience équivalente. Conditions de travail et capacités physiques: Capacité à travailler de façon indépendante. Souci du détail. Qualités personnelles: Sens des responsabilités. Jugement. Sens de l'organisation. Esprit d'équipe. Flexibilité. Esprit novateur. Proactif. Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 3 ans à moins de 5 ans. Options de conditions d'emploi: Jour. Avantages santé: Régime de soins de santé. Protection pour services paramédicaux.",
-    "competences_cles": [],
-    "salaire": "50 000,00 $ à 65 000,00 $ par année (à négocier)",
-    "date_extraction": "2026-12-14T16:02:07.870671+00:00"
   },
   {
     "id": "ge-50617230",

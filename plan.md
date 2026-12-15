@@ -8,15 +8,15 @@
 
 Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 plateformes en vérifiant systématiquement `robots.txt` et les délais d'attente (`5.0 s` sur Guichet-Emplois, `2.0 s` sur les autres sources, cache disque 24 h) :
 
-| # | Source | Mode d'accès | Offres TI 2026 retenues (14 déc. 2026) |
+| # | Source | Mode d'accès | Offres TI 2026 retenues (15 déc. 2026) |
 | :-: | --- | --- | :-: |
-| **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **65** |
+| **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **61** |
 | **2** | **Jobboom Québec** | Pages catégorie TI `_i10lfr` + JSON-LD `JobPosting` | **69** |
 | **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **75** |
 | **4** | **Jobillico Québec** | Multi-requêtes TI QC + JSON-LD `JobPosting` | **36** |
 | **5** | **Remotive** | API REST JSON (≤ 2 requêtes / passe + cache 24 h) | **4** |
 
-- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **249 offres TI 2026 uniques** (**246/249 descriptions complètes**, **216/249 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
+- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **245 offres TI 2026 uniques** (**242/245 descriptions complètes**, **213/245 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
 
 ---
 
@@ -32,3 +32,8 @@ Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 platefor
   - [x] **Aide à la candidature (Critère 5) & `.pdf` :** `pypdf`, `build_tailored_cv_plan` et `generate_tailored_cover_letter` avec traçabilité 0 invention + export Copier/Télécharger.
   - [x] **Refonte Application Web (`vue_web.py`) & Portail HTML :** onglets orientés candidat (`Explorer`, `Ma sélection`, `Assistant CV & Lettre`, `Nouveautés & Marché`, `Diagnostic`), pagination, favoris, fix tri `dec` / `doublons` / accents / extraction JS / export CSV filtré.
   - [x] **Validation, Crédits, Confidentialité & Diapositives :** **35 tests unitaires OK**, **21/21 `--verifier` PASS**, collecte fraîche du 14 déc. 2026, `.gitignore` PII, `README.md`, `VALIDATION.md` et `PRESENTATION_DIAPOS.md`.
+- **Lot 8 — Durcissement Audit critique (15 décembre 2026) :** *(✅ Terminé)*
+  - [x] Sécurité `vue_web.py` (`Host`, `Origin`/`Referer`, `Content-Type: application/json`, `X-CSRF-Token`, verrou `409 Conflict`, lecture `.docx`/`.pdf` bornée).
+  - [x] Éthique HTTP & résilience (`401/403/429` sans retry + coupe-circuit par source, `robots.txt` fail-closed sauf `404`, écritures atomiques, sources en échec exclues des `disparues`).
+  - [x] Intégrité déduplication, cache & historique (`--consolider-data` séparé de l'historique CSV, zéro chaînage inter-sources, `--nettoyer-cache` conservant les pages rejetées valides + compteur `corrompues`).
+  - [x] Honnêteté CV / Scoring / Lettre (aucun diplôme `DEC` ou niveau `Intermédiaire` par défaut, zéro cliché, négations ignorées, score anti-remplissage renommé *Score d'adéquation*, **45 tests unitaires OK**).
