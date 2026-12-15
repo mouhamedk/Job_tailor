@@ -4,7 +4,7 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
@@ -16,83 +16,71 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
 endobj
 6 0 obj
-<< /Length 3557 >>
-stream
-0.140 0.130 0.360 rg 0.0 686.0 612.0 106.0 re f
-0.850 0.650 0.130 rg 0.0 682.0 612.0 4.0 re f
-0.970 0.970 0.990 rg 0.0 0.0 195.0 682.0 re f
-BT /F2 24.0 Tf 1.000 1.000 1.000 rg 32.0 746.0 Td (Marc-Antoine Roy) Tj ET
-BT /F2 11.5 Tf 0.980 0.850 0.450 rg 32.0 722.0 Td (Spécialiste Data / IA & DevOps Cloud) Tj ET
-BT /F1 9.0 Tf 0.880 0.890 0.960 rg 32.0 702.0 Td (Québec, QC  |  \(418\) 555-0189  |  ma.roy@exemple.ca  |  linkedin.com/in/maroy) Tj ET
-BT /F2 10.5 Tf 0.140 0.130 0.360 rg 24.0 650.0 Td (STACK CLOUD & DATA) Tj ET
-1.50 w 0.850 0.650 0.130 RG 24.0 644.0 m 172.0 644.0 l S
-BT /F2 8.8 Tf 0.140 0.130 0.360 rg 24.0 628.0 Td (Cloud & IaC) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 616.0 Td (AWS, Azure, Terraform) Tj ET
-BT /F2 8.8 Tf 0.140 0.130 0.360 rg 24.0 602.0 Td (Conteneurs & CI/CD) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 590.0 Td (Kubernetes, Docker, CI/CD, Git) Tj ET
-BT /F2 8.8 Tf 0.140 0.130 0.360 rg 24.0 576.0 Td (Data & IA) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 564.0 Td (Python, SQL, PostgreSQL,) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 550.0 Td (IA / Machine Learning) Tj ET
-BT /F2 8.8 Tf 0.140 0.130 0.360 rg 24.0 536.0 Td (BI & Systèmes) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 524.0 Td (Power BI / Tableau, Linux,) Tj ET
-BT /F1 8.7 Tf 0.120 0.160 0.230 rg 24.0 510.0 Td (PowerShell / Bash) Tj ET
-BT /F2 10.5 Tf 0.140 0.130 0.360 rg 24.0 486.0 Td (LANGUES) Tj ET
-1.50 w 0.850 0.650 0.130 RG 24.0 480.0 m 172.0 480.0 l S
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 464.0 Td (Français \(langue maternelle\)) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 451.0 Td (Anglais \(bilingue professionnel\)) Tj ET
-BT /F2 11.5 Tf 0.140 0.130 0.360 rg 218.0 650.0 Td (PROFIL EXÉCUTIF) Tj ET
-1.50 w 0.850 0.650 0.130 RG 218.0 644.0 m 582.0 644.0 l S
-BT /F1 9.4 Tf 0.120 0.160 0.230 rg 218.0 628.0 Td (Titulaire d'une Maîtrise en génie informatique cumulant 4 ans d'expérience) Tj ET
-BT /F1 9.4 Tf 0.120 0.160 0.230 rg 218.0 614.0 Td (en architecture cloud AWS/Azure, orchestration Kubernetes et pipelines de) Tj ET
-BT /F1 9.4 Tf 0.120 0.160 0.230 rg 218.0 600.0 Td (données Python / Machine Learning.) Tj ET
-BT /F2 11.5 Tf 0.140 0.130 0.360 rg 218.0 574.0 Td (EXPÉRIENCES PROFESSIONNELLES) Tj ET
-1.50 w 0.850 0.650 0.130 RG 218.0 568.0 m 582.0 568.0 l S
-BT /F2 9.8 Tf 0.120 0.160 0.230 rg 218.0 552.0 Td (Spécialiste Cloud & DevOps — Nuage Québec Inc.) Tj ET
-BT /F3 8.8 Tf 0.350 0.420 0.520 rg 218.0 539.0 Td (2023 – Présent) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 525.0 Td (- Conception et automatisation d'infrastructures AWS et Kubernetes) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 511.0 Td (  avec Terraform, pipelines CI/CD, Docker et administration Linux.) Tj ET
-BT /F2 9.8 Tf 0.120 0.160 0.230 rg 218.0 489.0 Td (Analyste Data & Machine Learning — Analytique Saint-Laurent) Tj ET
-BT /F3 8.8 Tf 0.350 0.420 0.520 rg 218.0 476.0 Td (2022 – 2023) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 462.0 Td (- Développement de pipelines ETL en Python et SQL sur PostgreSQL et) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 448.0 Td (  Azure, modèles IA / Machine Learning et tableaux Power BI / Tableau.) Tj ET
-BT /F2 11.5 Tf 0.140 0.130 0.360 rg 218.0 420.0 Td (FORMATION UNIVERSITAIRE) Tj ET
-1.50 w 0.850 0.650 0.130 RG 218.0 414.0 m 582.0 414.0 l S
-BT /F2 9.4 Tf 0.120 0.160 0.230 rg 218.0 398.0 Td (Maîtrise en génie informatique — Polytechnique Montréal \(2020 – 2022\)) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 218.0 384.0 Td (Baccalauréat en génie logiciel — Université Laval \(2016 – 2020\)) Tj ET
-
-endstream
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
-endobj
-8 0 obj
-<< /Length 446 >>
+<< /Length 3955 >>
 stream
-0.140 0.130 0.360 rg 0.0 756.0 612.0 36.0 re f
-BT /F2 11.0 Tf 1.000 1.000 1.000 rg 32.0 769.0 Td (Marc-Antoine Roy — Réalisations complémentaires \(Page 2\)) Tj ET
-BT /F2 11.5 Tf 0.140 0.130 0.360 rg 32.0 715.0 Td (PROJETS & CONFÉRENCES) Tj ET
-1.50 w 0.850 0.650 0.130 RG 32.0 709.0 m 580.0 709.0 l S
-BT /F1 9.5 Tf 0.120 0.160 0.230 rg 36.0 688.0 Td (- Automatisation de déploiements GitOps sur Kubernetes avec observabilité et métriques.) Tj ET
+0.140 0.130 0.360 rg 0.0 694.0 612.0 98.0 re f
+0.850 0.650 0.130 rg 0.0 690.0 612.0 4.0 re f
+0.970 0.970 0.990 rg 0.0 0.0 192.0 690.0 re f
+BT /F2 23.0 Tf 1.000 1.000 1.000 rg 28.0 752.0 Td (Marc-Antoine Roy) Tj ET
+BT /F2 11.0 Tf 0.980 0.850 0.450 rg 28.0 730.0 Td (Spécialiste Data / IA & DevOps Cloud) Tj ET
+BT /F1 9.0 Tf 0.880 0.890 0.960 rg 28.0 710.0 Td (Québec, QC  |  \(418\) 555-0189  |  ma.roy@exemple.ca  |  linkedin.com/in/maroy) Tj ET
+BT /F2 10.0 Tf 0.140 0.130 0.360 rg 22.0 664.0 Td (STACK CLOUD & DATA) Tj ET
+1.40 w 0.850 0.650 0.130 RG 22.0 659.0 m 170.0 659.0 l S
+BT /F2 8.6 Tf 0.140 0.130 0.360 rg 22.0 645.0 Td (Cloud & IaC) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 633.5 Td (AWS, Azure, Terraform) Tj ET
+BT /F2 8.6 Tf 0.140 0.130 0.360 rg 22.0 620.5 Td (Conteneurs & CI/CD) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 609.0 Td (Kubernetes, Docker, CI/CD, Git) Tj ET
+BT /F2 8.6 Tf 0.140 0.130 0.360 rg 22.0 596.0 Td (Data & IA) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 584.5 Td (Python, SQL, PostgreSQL,) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 571.5 Td (IA / Machine Learning) Tj ET
+BT /F2 8.6 Tf 0.140 0.130 0.360 rg 22.0 558.5 Td (BI & Systèmes) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 547.0 Td (Power BI / Tableau, Linux,) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 534.0 Td (PowerShell / Bash) Tj ET
+BT /F2 10.0 Tf 0.140 0.130 0.360 rg 22.0 511.0 Td (LANGUES) Tj ET
+1.40 w 0.850 0.650 0.130 RG 22.0 506.0 m 170.0 506.0 l S
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 492.0 Td (Français \(langue maternelle\)) Tj ET
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 479.5 Td (Anglais \(bilingue professionnel\)) Tj ET
+BT /F2 10.0 Tf 0.140 0.130 0.360 rg 22.0 457.5 Td (CERTIFICATIONS) Tj ET
+1.40 w 0.850 0.650 0.130 RG 22.0 452.5 m 170.0 452.5 l S
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 438.5 Td (- AWS Solutions Architect) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 426.0 Td (- CKA Kubernetes Admin) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 413.5 Td (- Azure Data Fundamentals) Tj ET
+BT /F2 11.0 Tf 0.140 0.130 0.360 rg 214.0 664.0 Td (PROFIL EXÉCUTIF) Tj ET
+1.40 w 0.850 0.650 0.130 RG 214.0 659.0 m 584.0 659.0 l S
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 645.0 Td (Titulaire d'une Maîtrise en génie informatique cumulant 4 ans d'expérience) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 632.5 Td (en architecture cloud AWS/Azure, orchestration Kubernetes et pipelines de) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 620.0 Td (données Python / Machine Learning.) Tj ET
+BT /F2 11.0 Tf 0.140 0.130 0.360 rg 214.0 597.5 Td (EXPÉRIENCES PROFESSIONNELLES) Tj ET
+1.40 w 0.850 0.650 0.130 RG 214.0 592.5 m 584.0 592.5 l S
+BT /F2 9.5 Tf 0.120 0.160 0.230 rg 214.0 577.5 Td (Spécialiste Cloud & DevOps — Nuage Québec Inc. \(2023 – Présent\)) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 564.5 Td (- Conception et automatisation d'infrastructures AWS et Kubernetes) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 552.0 Td (  avec Terraform, pipelines CI/CD, Docker et administration Linux.) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 539.5 Td (- Automatisation de déploiements GitOps avec observabilité et métriques.) Tj ET
+BT /F2 9.5 Tf 0.120 0.160 0.230 rg 214.0 519.0 Td (Analyste Data & Machine Learning — Analytique Saint-Laurent \(2022 – 2023\)) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 506.0 Td (- Développement de pipelines ETL en Python et SQL sur PostgreSQL et) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 493.5 Td (  Azure, modèles IA / Machine Learning et tableaux Power BI / Tableau.) Tj ET
+BT /F2 11.0 Tf 0.140 0.130 0.360 rg 214.0 471.0 Td (FORMATION UNIVERSITAIRE) Tj ET
+1.40 w 0.850 0.650 0.130 RG 214.0 466.0 m 584.0 466.0 l S
+BT /F2 9.2 Tf 0.120 0.160 0.230 rg 214.0 452.0 Td (Maîtrise en génie informatique — Polytechnique Montréal \(2020 – 2022\)) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 214.0 439.5 Td (Baccalauréat en génie logiciel — Université Laval \(2016 – 2020\)) Tj ET
 
 endstream
 endobj
-9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
-endobj
 xref
-0 10
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000127 00000 n 
-0000000224 00000 n 
-0000000326 00000 n 
-0000000431 00000 n 
-0000004040 00000 n 
-0000004186 00000 n 
-0000004683 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000425 00000 n 
+0000000571 00000 n 
 trailer
-<< /Size 10 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-4829
+4578
 %%EOF

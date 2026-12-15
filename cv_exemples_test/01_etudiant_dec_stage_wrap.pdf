@@ -4,7 +4,7 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
@@ -16,108 +16,90 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
 endobj
 6 0 obj
-<< /Length 4070 >>
-stream
-0.060 0.140 0.270 rg 0.0 682.0 612.0 110.0 re f
-0.020 0.590 0.780 rg 0.0 678.0 612.0 4.0 re f
-0.940 0.960 0.990 rg 0.0 0.0 195.0 678.0 re f
-BT /F2 24.0 Tf 1.000 1.000 1.000 rg 32.0 744.0 Td (Nadia Benali) Tj ET
-BT /F1 11.5 Tf 0.720 0.900 0.980 rg 32.0 720.0 Td (Étudiante finissante au DEC en Techniques de l'informatique) Tj ET
-BT /F1 9.5 Tf 0.860 0.910 0.970 rg 32.0 700.0 Td (Québec \(QC\)  |  \(418\) 555-0114  |  nadia.benali@exemple.ca) Tj ET
-BT /F2 10.5 Tf 0.060 0.140 0.270 rg 24.0 648.0 Td (COORDONNÉES) Tj ET
-1.40 w 0.020 0.590 0.780 RG 24.0 642.0 m 172.0 642.0 l S
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 626.0 Td (Québec, QC) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 612.0 Td (nadia.benali@exemple.ca) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 598.0 Td (github.com/nadiabenali) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 584.0 Td (Permis classe 5) Tj ET
-BT /F2 10.5 Tf 0.060 0.140 0.270 rg 24.0 558.0 Td (LANGUES) Tj ET
-1.40 w 0.020 0.590 0.780 RG 24.0 552.0 m 172.0 552.0 l S
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 536.0 Td (Français : Langue maternelle) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 24.0 522.0 Td (Anglais : Intermédiaire avancé) Tj ET
-BT /F2 10.5 Tf 0.060 0.140 0.270 rg 24.0 498.0 Td (COMPÉTENCES TECHNIQUES) Tj ET
-1.40 w 0.020 0.590 0.780 RG 24.0 492.0 m 172.0 492.0 l S
-BT /F2 8.8 Tf 0.060 0.140 0.270 rg 24.0 476.0 Td (Langages :) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 463.0 Td (Python, JavaScript, TypeScript,) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 450.0 Td (C#, SQL) Tj ET
-BT /F2 8.8 Tf 0.060 0.140 0.270 rg 24.0 437.0 Td (Web & APIs :) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 424.0 Td (FastAPI, React, HTML/CSS,) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 411.0 Td (API REST / GraphQL) Tj ET
-BT /F2 8.8 Tf 0.060 0.140 0.270 rg 24.0 398.0 Td (Bases de données :) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 385.0 Td (PostgreSQL, MySQL) Tj ET
-BT /F2 8.8 Tf 0.060 0.140 0.270 rg 24.0 372.0 Td (DevOps & Outils :) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 359.0 Td (Docker, Git, Linux,) Tj ET
-BT /F1 8.8 Tf 0.120 0.160 0.230 rg 24.0 346.0 Td (Agile / Scrum) Tj ET
-BT /F2 11.5 Tf 0.060 0.140 0.270 rg 218.0 648.0 Td (OBJECTIF PROFESSIONNEL) Tj ET
-1.50 w 0.020 0.590 0.780 RG 218.0 642.0 m 580.0 642.0 l S
-BT /F1 9.5 Tf 0.120 0.160 0.230 rg 218.0 626.0 Td (Étudiante finissante au DEC en Techniques de l'informatique, je recherche) Tj ET
-BT /F1 9.5 Tf 0.120 0.160 0.230 rg 218.0 612.0 Td (un stage de fin d'études \(hiver/printemps\) en développement logiciel) Tj ET
-BT /F1 9.5 Tf 0.120 0.160 0.230 rg 218.0 598.0 Td (ou développement Web full-stack au sein d'une équipe Agile.) Tj ET
-BT /F2 11.5 Tf 0.060 0.140 0.270 rg 218.0 570.0 Td (FORMATION) Tj ET
-1.50 w 0.020 0.590 0.780 RG 218.0 564.0 m 580.0 564.0 l S
-BT /F2 10.0 Tf 0.120 0.160 0.230 rg 218.0 548.0 Td (DEC en Techniques de l'informatique) Tj ET
-BT /F3 9.0 Tf 0.350 0.420 0.520 rg 218.0 535.0 Td (Collège O'Sullivan de Québec  |  2023 – 2026) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 520.0 Td (Cours clés : Programmation objet, Développement Web, Bases de données,) Tj ET
-BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 507.0 Td (Réseaux et systèmes Linux, Sécurité applicative et tests.) Tj ET
-BT /F2 11.5 Tf 0.060 0.140 0.270 rg 218.0 483.0 Td (PROJETS ACADÉMIQUES PRINCIPAUX) Tj ET
-1.50 w 0.020 0.590 0.780 RG 218.0 477.0 m 580.0 477.0 l S
-BT /F2 10.0 Tf 0.120 0.160 0.230 rg 218.0 459.0 Td (Plateforme de gestion d'inventaire \(API + Interface Web\)) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 445.0 Td (- Conception et développe-) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 431.0 Td (  ment d'une API REST sécurisée avec Python, FastAPI et Postgre-) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 417.0 Td (  SQL pour la gestion d'inventaire et le suivi des commandes.) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 403.0 Td (- Création d'une interface Web réactive en React et TypeScript) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 389.0 Td (  connectée à l'API, avec conteneurisation Docker et tests unitaires.) Tj ET
-
-endstream
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
-endobj
-8 0 obj
-<< /Length 1795 >>
+<< /Length 5422 >>
 stream
-0.060 0.140 0.270 rg 0.0 756.0 612.0 36.0 re f
-BT /F2 11.0 Tf 1.000 1.000 1.000 rg 32.0 769.0 Td (Nadia Benali — Suite du parcours \(Page 2\)) Tj ET
-0.940 0.960 0.990 rg 0.0 0.0 195.0 756.0 re f
-BT /F2 10.5 Tf 0.060 0.140 0.270 rg 24.0 718.0 Td (QUALITÉS) Tj ET
-1.40 w 0.020 0.590 0.780 RG 24.0 712.0 m 172.0 712.0 l S
-0.850 0.930 0.980 rg 24.0 684.0 145.0 18.0 re f
-BT /F2 8.5 Tf 0.060 0.140 0.270 rg 30.0 688.5 Td (Esprit d'analyse) Tj ET
-0.850 0.930 0.980 rg 24.0 660.0 145.0 18.0 re f
-BT /F2 8.5 Tf 0.060 0.140 0.270 rg 30.0 664.5 Td (Autonomie & rigueur) Tj ET
-0.850 0.930 0.980 rg 24.0 636.0 145.0 18.0 re f
-BT /F2 8.5 Tf 0.060 0.140 0.270 rg 30.0 640.5 Td (Travail en équipe Agile) Tj ET
-0.850 0.930 0.980 rg 24.0 612.0 145.0 18.0 re f
-BT /F2 8.5 Tf 0.060 0.140 0.270 rg 30.0 616.5 Td (Curiosité technique) Tj ET
-BT /F2 11.5 Tf 0.060 0.140 0.270 rg 218.0 718.0 Td (AUTRES PROJETS & SYSTÈMES) Tj ET
-1.50 w 0.020 0.590 0.780 RG 218.0 712.0 m 580.0 712.0 l S
-BT /F1 9.3 Tf 0.120 0.160 0.230 rg 222.0 694.0 Td (- Administration d'un serveur Linux \(Ubuntu\) et automatisation de) Tj ET
-BT /F1 9.3 Tf 0.120 0.160 0.230 rg 222.0 680.0 Td (  sauvegardes de base de données MySQL via scripts Bash.) Tj ET
-BT /F1 9.3 Tf 0.120 0.160 0.230 rg 222.0 666.0 Td (- Développement d'un mini-jeu et utilitaire C# orienté objet.) Tj ET
-BT /F2 11.5 Tf 0.060 0.140 0.270 rg 218.0 636.0 Td (EXPÉRIENCE DE TRAVAIL \(HORS TI\)) Tj ET
-1.50 w 0.020 0.590 0.780 RG 218.0 630.0 m 580.0 630.0 l S
-BT /F2 9.8 Tf 0.120 0.160 0.230 rg 218.0 614.0 Td (Caissière et commis au service — Pharmacie Saint-Jean \(Québec\)) Tj ET
-BT /F3 9.0 Tf 0.350 0.420 0.520 rg 218.0 601.0 Td (2023 – 2025) Tj ET
-BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 587.0 Td (- Accueil des clients, gestion des transactions et travail d'équipe.) Tj ET
+0.060 0.140 0.270 rg 0.0 694.0 612.0 98.0 re f
+0.020 0.590 0.780 rg 0.0 690.0 612.0 4.0 re f
+0.940 0.960 0.990 rg 0.0 0.0 192.0 690.0 re f
+BT /F2 23.0 Tf 1.000 1.000 1.000 rg 28.0 752.0 Td (Nadia Benali) Tj ET
+BT /F1 11.0 Tf 0.720 0.900 0.980 rg 28.0 730.0 Td (Étudiante finissante au DEC en Techniques de l'informatique) Tj ET
+BT /F1 9.0 Tf 0.860 0.910 0.970 rg 28.0 710.0 Td (Québec \(QC\)  |  \(418\) 555-0114  |  nadia.benali@exemple.ca  |  github.com/nadiabenali) Tj ET
+BT /F2 10.0 Tf 0.060 0.140 0.270 rg 22.0 664.0 Td (COORDONNÉES) Tj ET
+1.30 w 0.020 0.590 0.780 RG 22.0 659.0 m 170.0 659.0 l S
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 645.0 Td (Québec, QC) Tj ET
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 632.5 Td (\(418\) 555-0114) Tj ET
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 620.0 Td (nadia.benali@exemple.ca) Tj ET
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 607.5 Td (github.com/nadiabenali) Tj ET
+BT /F2 10.0 Tf 0.060 0.140 0.270 rg 22.0 585.0 Td (LANGUES) Tj ET
+1.30 w 0.020 0.590 0.780 RG 22.0 580.0 m 170.0 580.0 l S
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 566.0 Td (Français : Langue maternelle) Tj ET
+BT /F1 8.6 Tf 0.120 0.160 0.230 rg 22.0 553.5 Td (Anglais : Intermédiaire avancé) Tj ET
+BT /F2 10.0 Tf 0.060 0.140 0.270 rg 22.0 531.5 Td (COMPÉTENCES TECHNIQUES) Tj ET
+1.30 w 0.020 0.590 0.780 RG 22.0 526.5 m 170.0 526.5 l S
+BT /F2 8.5 Tf 0.060 0.140 0.270 rg 22.0 512.5 Td (Langages :) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 500.5 Td (Python, JavaScript, TypeScript,) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 488.5 Td (C#, SQL) Tj ET
+BT /F2 8.5 Tf 0.060 0.140 0.270 rg 22.0 476.5 Td (Web & APIs :) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 464.5 Td (FastAPI, React, HTML/CSS,) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 452.5 Td (API REST / GraphQL) Tj ET
+BT /F2 8.5 Tf 0.060 0.140 0.270 rg 22.0 440.5 Td (Bases de données :) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 428.5 Td (PostgreSQL, MySQL) Tj ET
+BT /F2 8.5 Tf 0.060 0.140 0.270 rg 22.0 416.5 Td (DevOps & Outils :) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 404.5 Td (Docker, Git, Linux, CI/CD,) Tj ET
+BT /F1 8.5 Tf 0.120 0.160 0.230 rg 22.0 392.5 Td (Agile / Scrum, Bash) Tj ET
+BT /F2 10.0 Tf 0.060 0.140 0.270 rg 22.0 370.5 Td (QUALITÉS) Tj ET
+1.30 w 0.020 0.590 0.780 RG 22.0 365.5 m 170.0 365.5 l S
+0.850 0.930 0.980 rg 22.0 345.5 145.0 16.0 re f
+BT /F2 8.0 Tf 0.060 0.140 0.270 rg 28.0 349.7 Td (Esprit d'analyse) Tj ET
+0.850 0.930 0.980 rg 22.0 325.5 145.0 16.0 re f
+BT /F2 8.0 Tf 0.060 0.140 0.270 rg 28.0 329.7 Td (Autonomie & rigueur) Tj ET
+0.850 0.930 0.980 rg 22.0 305.5 145.0 16.0 re f
+BT /F2 8.0 Tf 0.060 0.140 0.270 rg 28.0 309.7 Td (Travail en équipe Agile) Tj ET
+0.850 0.930 0.980 rg 22.0 285.5 145.0 16.0 re f
+BT /F2 8.0 Tf 0.060 0.140 0.270 rg 28.0 289.7 Td (Curiosité technique) Tj ET
+BT /F2 11.0 Tf 0.060 0.140 0.270 rg 214.0 664.0 Td (OBJECTIF PROFESSIONNEL) Tj ET
+1.40 w 0.020 0.590 0.780 RG 214.0 659.0 m 584.0 659.0 l S
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 645.0 Td (Étudiante finissante au DEC en Techniques de l'informatique, je recherche) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 632.5 Td (un stage de fin d'études \(hiver/printemps\) en développement logiciel ou) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 214.0 620.0 Td (développement Web full-stack au sein d'une équipe Agile.) Tj ET
+BT /F2 11.0 Tf 0.060 0.140 0.270 rg 214.0 597.5 Td (FORMATION) Tj ET
+1.40 w 0.020 0.590 0.780 RG 214.0 592.5 m 584.0 592.5 l S
+BT /F2 9.5 Tf 0.120 0.160 0.230 rg 214.0 578.5 Td (DEC en Techniques de l'informatique — Collège O'Sullivan de Québec) Tj ET
+BT /F3 8.6 Tf 0.360 0.430 0.530 rg 214.0 566.5 Td (2023 – 2026  |  Cours clés : POO, Web, Bases de données, Linux, Sécurité) Tj ET
+BT /F2 11.0 Tf 0.060 0.140 0.270 rg 214.0 546.5 Td (PROJETS ACADÉMIQUES PRINCIPAUX) Tj ET
+1.40 w 0.020 0.590 0.780 RG 214.0 541.5 m 584.0 541.5 l S
+BT /F2 9.5 Tf 0.120 0.160 0.230 rg 214.0 526.5 Td (Plateforme de gestion d'inventaire \(API + Interface Web\)) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 513.5 Td (- Conception et développe-) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 501.0 Td (  ment d'une API REST sécurisée avec Python, FastAPI et Postgre-) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 488.5 Td (  SQL pour la gestion d'inventaire et le suivi des commandes.) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 476.0 Td (- Création d'une interface Web réactive en React et TypeScript) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 463.5 Td (  connectée à l'API, avec conteneurisation Docker et tests unitaires.) Tj ET
+BT /F2 9.5 Tf 0.120 0.160 0.230 rg 214.0 445.0 Td (Administration systèmes & utilitaires) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 432.0 Td (- Administration d'un serveur Linux \(Ubuntu\) et automatisation de) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 419.5 Td (  sauvegardes de base de données MySQL via scripts Bash.) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 407.0 Td (- Développement d'un mini-outil C# orienté objet avec pipeline CI/CD Git.) Tj ET
+BT /F2 11.0 Tf 0.060 0.140 0.270 rg 214.0 384.5 Td (EXPÉRIENCE DE TRAVAIL \(HORS TI\)) Tj ET
+1.40 w 0.020 0.590 0.780 RG 214.0 379.5 m 584.0 379.5 l S
+BT /F2 9.3 Tf 0.120 0.160 0.230 rg 214.0 365.5 Td (Caissière et commis au service — Pharmacie Saint-Jean \(2023 – 2025\)) Tj ET
+BT /F1 9.0 Tf 0.120 0.160 0.230 rg 218.0 353.0 Td (- Accueil des clients, gestion des transactions et travail d'équipe.) Tj ET
 
 endstream
 endobj
-9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
-endobj
 xref
-0 10
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000127 00000 n 
-0000000224 00000 n 
-0000000326 00000 n 
-0000000431 00000 n 
-0000004553 00000 n 
-0000004699 00000 n 
-0000006546 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000425 00000 n 
+0000000571 00000 n 
 trailer
-<< /Size 10 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-6692
+6045
 %%EOF
