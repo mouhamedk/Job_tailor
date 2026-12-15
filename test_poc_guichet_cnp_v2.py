@@ -1960,6 +1960,66 @@ class TestPocGuichetCnpV2(unittest.TestCase):
             self.assertEqual(ch["nb_disparues"], 0)
             self.assertIn("guichet-emplois", ch["sources_exclues_erreur"])
 
+    def test_pdf_and_markdown_line_wraps_hyphens_and_plan_honesty(self) -> None:
+        from assistant_et_interface import (
+            _extract_candidate_header_and_evidence,
+            _normalize_cv_document_text,
+            read_cv_document,
+        )
+
+        # 1. Césures PDF et puces multi-lignes + en-têtes Markdown / tableaux
+        raw_wrapped = (
+            "# CV — Karim Ouellet\n"
+            "---\n"
+            "EXPÉRIENCE PROFESSIONNELLE (PAGE 2)\n"
+            "| Langages | Python, FastAPI |\n"
+            "- Conception et développe-\n"
+            "  ment d'une API REST avec Postgre-\n"
+            "  SQL et Docker.\n"
+        )
+        cleaned = _normalize_cv_document_text(raw_wrapped)
+        self.assertIn("développement", cleaned)
+        self.assertIn("PostgreSQL", cleaned)
+
+        prof = build_candidate_profile_from_text(cleaned)
+        self.assertIn("Python", prof.competences)
+        self.assertIn("FastAPI", prof.competences)
+        self.assertIn("PostgreSQL", prof.competences)
+        self.assertEqual(prof.niveau_etudes, "Non précisé dans le CV")
+
+        name, evidence = _extract_candidate_header_and_evidence(raw_wrapped)
+        self.assertEqual(name, "Karim Ouellet")
+        self.assertEqual(len(evidence), 1)
+        self.assertIn("Conception et développement d'une API REST avec PostgreSQL et Docker.", evidence[0])
+        self.assertFalse(any("PAGE 2" in ev for ev in evidence))
+
+        # 2. Plan CV ne doit jamais injecter « Non précisé dans le CV »
+        offer = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-444",
+                source_id="444",
+                url="https://example.com/444",
+                titre="Développeur Backend Python",
+                entreprise="Tech Québec",
+                lieu="Québec (QC)",
+                competences_cles=["Python", "FastAPI", "PostgreSQL"],
+            )
+        )
+        plan = build_tailored_cv_plan(prof, offer)
+        self.assertNotIn("Non précisé dans le CV", plan.titre_suggere)
+        self.assertNotIn("Non précisé dans le CV", plan.accroche_suggeree)
+
+        # 3. Lecture réelle des PDF et Markdown de cv_exemples_test si présents
+        sample_pdf = Path(__file__).parent / "cv_exemples_test" / "01_etudiant_dec_stage_wrap.pdf"
+        if sample_pdf.is_file():
+            pdf_txt = read_cv_document(sample_pdf)
+            self.assertIn("PostgreSQL", pdf_txt)
+            self.assertIn("développement", pdf_txt)
+            pdf_prof = build_candidate_profile_from_text(pdf_txt)
+            self.assertEqual(pdf_prof.niveau_etudes, "Collégial (DEC / AEC)")
+            self.assertEqual(pdf_prof.niveau_seniorite, "Étudiant / Stage")
+            self.assertIn("PostgreSQL", pdf_prof.competences)
+
 
 if __name__ == "__main__":
     unittest.main()

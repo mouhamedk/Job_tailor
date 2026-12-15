@@ -234,6 +234,22 @@ class TailoredCoverLetter:
     audit_apres: Optional[CoverLetterAuditResult] = None
 
 
+def _normalize_cv_document_text(raw_text: str) -> str:
+    """
+    Assainit le texte extrait d'un CV (.pdf, .docx, .md, .txt) :
+    - recolle les mots coupés par trait d'union en fin de ligne PDF (`développe-\\nment` -> `développement`)
+    - unifie les sauts de ligne et espaces multiples tout en préservant les sections et puces.
+    """
+    if not raw_text:
+        return ""
+    txt = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+    txt = txt.replace("\u00a0", " ").replace("\u202f", " ").replace("\t", " ")
+    # Recolle les coupures syllabiques en bout de ligne sans toucher aux tirets de liste ni aux `---`
+    txt = re.sub(r"([A-Za-zÀ-ÿ0-9])-\s*\n\s*([A-Za-zÀ-ÿ0-9])", r"\1\2", txt)
+    cleaned_lines = [re.sub(r" {2,}", " ", ln).strip() for ln in txt.split("\n")]
+    return "\n".join(cleaned_lines).strip()
+
+
 def extract_text_from_docx_bytes(raw_bytes: bytes) -> str:
     """Extrait le texte d'un document Word `.docx` en lecture bornée (protection zip-bomb)."""
     if len(raw_bytes) > MAX_PDF_BYTES:
@@ -270,7 +286,7 @@ def extract_text_from_docx_bytes(raw_bytes: bytes) -> str:
                 chunks.append("\n")
         if chunks:
             paragraphs.append("".join(chunks))
-    return "\n".join(paragraphs).strip()
+    return _normalize_cv_document_text("\n".join(paragraphs))
 
 
 def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
@@ -292,7 +308,7 @@ def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
     except Exception as exc:
         raise ValueError(f"Impossible de lire le fichier PDF : {exc}") from exc
 
-    combined = "\n\n".join(p for p in pages_txt if p).strip()
+    combined = _normalize_cv_document_text("\n\n".join(p for p in pages_txt if p))
     if not combined:
         raise ValueError("Aucun texte extractible dans ce PDF (il s'agit peut-être d'un PDF scanné en image).")
     return combined
@@ -309,9 +325,9 @@ def read_cv_document(path: Path) -> str:
     if suffix in {".txt", ".md"}:
         raw_bytes = path.read_bytes()
         try:
-            return raw_bytes.decode("utf-8-sig")
+            return _normalize_cv_document_text(raw_bytes.decode("utf-8-sig"))
         except UnicodeDecodeError:
-            return raw_bytes.decode("cp1252", errors="replace")
+            return _normalize_cv_document_text(raw_bytes.decode("cp1252", errors="replace"))
 
     if suffix == ".json":
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -331,6 +347,7 @@ def read_cv_document(path: Path) -> str:
 
 def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
     """Construit le profil candidat (`CandidateCVProfile`) sans inventer de diplôme ni de séniorité."""
+    cv_text = _normalize_cv_document_text(cv_text)
     norm = _strip_accents(cv_text.lower())
     skills = extract_tech_skills(cv_text)
 
@@ -651,36 +668,90 @@ def audit_cover_letter(
 def _extract_candidate_header_and_evidence(cv_text: str) -> tuple[str, list[str]]:
     """
     Extrait prudemment l'intitulé de tête du CV (sans inventer de nom) et les lignes
-    de preuves concrètes (projets, expériences, réalisations) réellement présentes dans le CV.
+    de preuves concrètes (projets, expériences, réalisations) en recollant les puces coupées sur plusieurs lignes.
     """
-    lines = [re.sub(r"\s+", " ", ln).strip() for ln in cv_text.splitlines() if ln.strip()]
+    normalized_cv = _normalize_cv_document_text(cv_text)
+    raw_lines: list[str] = []
+    for ln in normalized_cv.splitlines():
+        s = re.sub(r"\*\*|__|``|`", "", ln).strip()
+        if not s or re.match(r"^[-=_*|]{3,}$", s):
+            continue
+        raw_lines.append(s)
+
+    bullet_start_re = re.compile(r"^(?:[-•*▪‣]|\d+[.)])\s+")
+    heading_re = re.compile(
+        r"^(?:#{1,6}\s+|(?:EXP[ÉE]RIENCES?|PROJETS?|FORMATION|[ÉE]TUDES|COMP[ÉE]TENCES|LANGUES?|PROFIL|OBJECTIF|CERTIFICATIONS?|R[ÉE]ALISATIONS?)\b[^a-z]*$|.*:\s*$)"
+    )
+
+    merged_lines: list[str] = []
+    for s in raw_lines:
+        if (
+            merged_lines
+            and bullet_start_re.match(merged_lines[-1])
+            and not bullet_start_re.match(s)
+            and not heading_re.match(s)
+            and not any(k in s.lower() for k in ("@", "http", "linkedin.com", "github.com", "courriel", "téléphone"))
+            and len(merged_lines[-1]) < 180
+        ):
+            merged_lines[-1] = f"{merged_lines[-1]} {s}"
+        else:
+            merged_lines.append(s)
+
     candidate_name = "[Votre Prénom Nom]"
-    if lines:
-        first = re.split(r"\s+[—–|]\s+", lines[0].strip("-•*# "))[0].strip()
+    for cand_ln in merged_lines[:3]:
+        cleaned_hdr = re.sub(r"^#+\s*", "", cand_ln).strip("-•*# ")
+        cleaned_hdr = re.sub(r"^(?:curriculum\s+vitae|cv)\s*[—–|:\-]?\s*", "", cleaned_hdr, flags=re.I).strip()
+        first = re.split(r"\s+[—–|]\s+", cleaned_hdr)[0].strip()
         words = first.split()
         low = first.lower()
-        if 2 <= len(words) <= 4 and not any(
-            k in low for k in ("cv", "curriculum", "profil", "competence", "etudiant", "experience", "formation", "resume")
-        ) and not any(ch.isdigit() or "@" in first or ":" in first for ch in first):
+        if (
+            2 <= len(words) <= 4
+            and not any(k in low for k in ("cv", "curriculum", "profil", "competence", "etudiant", "experience", "formation", "resume"))
+            and not any(ch.isdigit() or ch in "@:," for ch in first)
+            and not extract_tech_skills(first)
+        ):
             candidate_name = first
+            break
 
     evidence: list[str] = []
     skip_prefix_re = re.compile(
-        r"^(?:objectif|comp[ée]tences|langues?|formation|[ée]tudes|disponibilit[ée]|"
-        r"programmation|d[ée]veloppement|bases?\s+de\s+donn[ée]es|devops|syst[èe]mes|m[ée]thodologies|outils)[^:\n]{0,30}:",
+        r"^(?:#{1,6}\s*)?(?:objectif|comp[ée]tences|langues?|langages?|frameworks?|formation|[ée]tudes|disponibilit[ée]|"
+        r"programmation|d[ée]veloppement|bases?\s+de\s+donn[ée]es|devops|syst[èe]mes|m[ée]thodologies|outils|profil|"
+        r"support|r[ée]seaux|front[\s-]*end|back[\s-]*end|int[ée]gration)[^:\n]{0,35}:",
         re.I,
     )
-    for ln in lines[1:]:
-        clean_ln = ln.lstrip("-•*• ").strip()
-        if len(clean_ln) < 18 or len(clean_ln) > 220 or clean_ln.endswith(":") or skip_prefix_re.match(clean_ln):
+    evidence_action_re = re.compile(
+        r"\b(?:projet\w*|r[ée]alis\w*|d[ée]velopp\w*|con[çc]\w*|mise\s+en\s+(?:place|oeuvre)|conteneuris\w*|automatis\w*|"
+        r"stage\w*|exp[ée]rience\w*|soutien|administ\w*|g[ée]r\w*|cr[ée]\w*|d[ée]ploi\w*|maint\w*|optimis\w*|"
+        r"surveill\w*|configur\w*|api|base\s+de\s+donn[ée]es|infrastructure|titulaire|baccalaur[ée]at|ma[îi]trise|doctorat|dec)\b",
+        re.I,
+    )
+    bullet_ev: list[str] = []
+    other_ev: list[str] = []
+    for ln in merged_lines:
+        if ln.startswith("|") and ln.count("|") >= 2:
+            continue
+        if heading_re.match(ln):
+            continue
+        clean_ln = re.sub(r"^#+\s*", "", ln).lstrip("-•*▪‣ ").strip()
+        if len(clean_ln) < 18 or len(clean_ln) > 240 or clean_ln.endswith(":") or skip_prefix_re.match(clean_ln):
+            continue
+        if candidate_name != "[Votre Prénom Nom]" and candidate_name in clean_ln:
+            continue
+        if re.match(r"^(?:[A-Za-zÀ-ÿ0-9.+#/(),\-\s]{2,35}\s*\|\s*){1,}[A-Za-zÀ-ÿ0-9.+#/(),\-\s]{2,35}$", clean_ln) and ("|" in clean_ln):
             continue
         if any(k in clean_ln.lower() for k in ("@", "linkedin.com", "github.com", "courriel", "téléphone", "telephone")):
             continue
-        if re.search(r"(?:^[•\-*]|\b(?:projet|développ|conception|mise en place|conteneurisation|automatisation|stage|expérience|soutien|administration|api|base de données|réseau|support|déploiement)\b)", ln, re.I) or extract_tech_skills(clean_ln):
-            if clean_ln not in evidence:
-                evidence.append(clean_ln)
-        if len(evidence) >= 5:
+        is_bullet = bool(bullet_start_re.match(ln))
+        has_action = bool(evidence_action_re.search(clean_ln))
+        non_skill_words = len([w for w in re.findall(r"[A-Za-zÀ-ÿ]{3,}", clean_ln) if not extract_tech_skills(w)])
+        if has_action or (is_bullet and non_skill_words >= 4):
+            target_bucket = bullet_ev if is_bullet else other_ev
+            if clean_ln not in bullet_ev and clean_ln not in other_ev:
+                target_bucket.append(clean_ln)
+        if len(bullet_ev) + len(other_ev) >= 8:
             break
+    evidence = (bullet_ev + other_ev)[:5]
     return candidate_name, evidence
 
 
@@ -699,22 +770,32 @@ def build_tailored_cv_plan(
     employer = offer.entreprise or "l'entreprise"
     _, cv_evidence = _extract_candidate_header_and_evidence(profile.raw_text)
 
-    titre_suggere = f"{target_title} — {profile.niveau_etudes}"
+    edu_known = profile.niveau_etudes and profile.niveau_etudes != "Non précisé dans le CV"
+    sen_known = profile.niveau_seniorite and profile.niveau_seniorite != "Non précisé dans le CV"
+
+    titre_suggere = f"{target_title} — {profile.niveau_etudes}" if edu_known else target_title
     if profile.cherche_stage and offer.est_stage and "stagiaire" not in target_title.lower() and "stage" not in target_title.lower():
-        titre_suggere = f"Stagiaire — {target_title} ({profile.niveau_etudes})"
+        titre_suggere = f"Stagiaire — {target_title} ({profile.niveau_etudes})" if edu_known else f"Stagiaire — {target_title}"
 
     top_shared = m_res.competences_communes[:6]
     autres_cv = [s for s in profile.competences if s not in m_res.competences_communes][:8]
     missing = list(m_res.competences_manquantes)
 
-    role_phrase = "Candidat(e) à la recherche d'un stage" if profile.cherche_stage else f"Profil {profile.niveau_seniorite}"
+    if profile.cherche_stage:
+        role_phrase = "Candidat(e) à la recherche d'un stage"
+    elif sen_known:
+        role_phrase = f"Profil {profile.niveau_seniorite}"
+    else:
+        role_phrase = "Candidat(e)"
+
     skills_phrase = (
         f"maîtrisant {', '.join(top_shared)}"
         if top_shared
-        else (f"compétences vérifiées : {', '.join(profile.competences[:5])}" if profile.competences else "formation en informatique")
+        else (f"compétences vérifiées : {', '.join(profile.competences[:5])}" if profile.competences else "[compétences réelles à préciser]")
     )
+    edu_suffix = f" ({profile.niveau_etudes})" if edu_known else ""
     accroche = (
-        f"{role_phrase} ({profile.niveau_etudes}), {skills_phrase}, "
+        f"{role_phrase}{edu_suffix}, {skills_phrase}, "
         f"souhaitant contribuer comme {target_title} chez {employer}."
     )
 

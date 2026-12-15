@@ -1,7 +1,7 @@
 # Validation critique & Essai sur cas réels — JobTailor
 
 **Date :** 15 décembre 2026  
-**Version vérifiée :** Jeu consolidé le 15 décembre 2026 (`245` offres TI 2026 uniques, `45/45` tests unitaires hors ligne OK, `21/21` contrôles `--verifier` PASS)
+**Version vérifiée :** Jeu consolidé le 15 décembre 2026 (`245` offres TI 2026 uniques, `46/46` tests unitaires hors ligne OK, `21/21` contrôles `--verifier` PASS)
 
 ---
 

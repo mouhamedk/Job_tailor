@@ -1,0 +1,51 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 809 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+15 TL
+(Marc-Antoine Roy — Québec, QC) Tj
+T* (Maîtrise en génie informatique | 4 ans d'expérience | Français, Anglais) Tj
+T* (------------------------------------------------------------) Tj
+T* (EXPÉRIENCE EN DATA, IA & DEVOPS CLOUD) Tj
+T* (- Spécialiste Cloud & DevOps — Nuage Québec \(2022–2026\) :) Tj
+T* (  Déploiement d'infrastructures AWS et Kubernetes avec) Tj
+T* (  Terraform, pipelines CI/CD, Docker et administration Linux.) Tj
+T* (- Projet d'analyse prédictive :) Tj
+T* (  Pipelines ETL en Python et SQL sur PostgreSQL avec) Tj
+T* (  modèles IA / Machine Learning et tableaux Power BI.) Tj
+T* () Tj
+T* (COMPÉTENCES) Tj
+T* (Python | SQL | PostgreSQL | IA / Machine Learning | Power BI / Tableau) Tj
+T* (AWS | Azure | Kubernetes | Docker | Terraform | CI/CD | Linux | Git) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000001078 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1204
+%%EOF

@@ -1,0 +1,53 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 821 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+15 TL
+(Nadia Benali | Québec \(QC\) | Français & Anglais) Tj
+T* (------------------------------------------------------------) Tj
+T* (OBJECTIF : Étudiante au DEC en Techniques de l'informatique — Recherche de stage) Tj
+T* () Tj
+T* (COMPÉTENCES TECHNIQUES) Tj
+T* (Langages : Python, JavaScript, TypeScript, C#, SQL) Tj
+T* (Frameworks & Bases de données : FastAPI, React, Postgre-) Tj
+T* (SQL, MySQL, HTML/CSS) Tj
+T* (Systèmes & Outils : Docker, Git, Linux, Agile / Scrum) Tj
+T* () Tj
+T* (PROJETS ACADÉMIQUES & RÉALISATIONS) Tj
+T* (- Conception et développe-) Tj
+T* (  ment d'une API REST sécurisée avec Python, FastAPI) Tj
+T* (  et PostgreSQL pour la gestion d'inventaire.) Tj
+T* (- Création d'une interface Web réactive en React et) Tj
+T* (  TypeScript avec conteneurisation Docker et tests.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000001090 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1216
+%%EOF

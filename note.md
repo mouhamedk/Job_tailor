@@ -40,6 +40,6 @@
 
 ## 3. Vérification & tests
 
-- **`python -m unittest discover -s . -p "test_*.py"` :** **45/45 tests OK**.
+- **`python -m unittest discover -s . -p "test_*.py"` :** **46/46 tests OK**.
 - **`python poc_guichet_cnp_v2.py --verifier` :** **21/21 PASS** sur les `245` offres.
 - **`.\tester_tout.ps1` :** **5/5 étapes validées**.

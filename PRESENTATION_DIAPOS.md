@@ -38,9 +38,9 @@ Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusive
 1. Lancer `python vue_web.py` → montrer **1. Explorer les offres** (filtrer *Capitale-Nationale*, *Stages* ou *Python*).
 2. Mettre une offre en favori (`★`) et cliquer sur **Préparer ma candidature**.
 3. Dans **3. Assistant CV & Lettre**, charger un CV (ex. `.pdf` ou exemple), afficher le classement + Score d'adéquation + raisons, générer le **Plan CV adapté** + la **Lettre personnalisée** et montrer la section de traçabilité (*0 compétence ni diplôme inventé*).
-4. Terminer sur **5. Diagnostic & Collecte** : montrer `--verifier` (**21/21 PASS**) et les **45/45 tests unitaires** (`OK`).
+4. Terminer sur **5. Diagnostic & Collecte** : montrer `--verifier` (**21/21 PASS**) et les **46/46 tests unitaires** (`OK`).
 
 ## Diapo 6 — Bilan, Tests & Perspectives (Partie 6)
-- **Qualité logicielle :** **45/45** tests unitaires hors ligne, validation automatique **21/21 PASS**, durcissement Web (`Host`/`Origin`/`X-CSRF-Token`/verrou `409`), protection XSS (`textContent`), bornage HTTP/ZIP/PDF (30 pages max), arrêt strict `401/403/429` sans retry et `robots.txt` *fail-closed*.
+- **Qualité logicielle :** **46/46** tests unitaires hors ligne, validation automatique **21/21 PASS**, durcissement Web (`Host`/`Origin`/`X-CSRF-Token`/verrou `409`), protection XSS (`textContent`), bornage HTTP/ZIP/PDF (30 pages max), arrêt strict `401/403/429` sans retry et `robots.txt` *fail-closed*.
 - **Limites identifiées avec lucidité :** portée `robots.txt` vs CGU des portails commerciaux, faible volume saisonnier de stages purs en décembre (`3 / 245` → cibler aussi les `25` postes *Junior / DEC*), dépendance des PDF natifs (sans OCR) et matching déterministe sans LLM.
 - **Évolutions possibles :** module LLM optionnel contrôlé (strictement contraint aux faits du CV), OCR pour PDF scannés, alertes planifiées hebdomadaires sur `--nouveautes`.

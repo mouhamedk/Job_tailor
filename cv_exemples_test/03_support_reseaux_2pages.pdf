@@ -1,0 +1,69 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 501 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+15 TL
+(Lucas Gagnon) Tj
+T* (Lévis, QC | Français | Recherche un poste junior TI) Tj
+T* (============================================================) Tj
+T* (FORMATION : DEC en gestion de réseaux informatiques) Tj
+T* () Tj
+T* (COMPÉTENCES TECHNIQUES) Tj
+T* (Support : Soutien TI / Helpdesk | ServiceNow / Jira / ITIL) Tj
+T* (Systèmes : Windows Server | Microsoft 365 / SharePoint | Linux) Tj
+T* (Réseaux & Automatisation : Réseaux \(TCP/IP, VLAN, VPN\) | PowerShell / Bash) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 551 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+15 TL
+(EXPÉRIENCE PROFESSIONNELLE \(PAGE 2\)) Tj
+T* (------------------------------------------------------------) Tj
+T* (- Technicien en soutien informatique \(stage d'été\) — Cégep Beauce :) Tj
+T* (  Soutien aux utilisateurs niveau 1/2 pour 150 postes sous Windows) Tj
+T* (  Server et Linux avec suivi des billets dans ServiceNow et Jira.) Tj
+T* (- Projet d'infrastructure réseau :) Tj
+T* (  Configuration de commutateurs, segmentation VLAN, accès VPN) Tj
+T* (  et déploiement automatisé par scripts PowerShell et Bash.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000000776 00000 n 
+0000000902 00000 n 
+0000001504 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1630
+%%EOF
