@@ -2020,6 +2020,85 @@ class TestPocGuichetCnpV2(unittest.TestCase):
             self.assertEqual(pdf_prof.niveau_seniorite, "Étudiant / Stage")
             self.assertIn("PostgreSQL", pdf_prof.competences)
 
+    def test_dec_education_alignment_stage_line_wrap_and_web_extract_only(self) -> None:
+        from http.server import ThreadingHTTPServer
+        import re as _re
+        import threading
+        import urllib.request
+        from assistant_et_interface import match_cv_with_offer
+        from vue_web import create_web_handler
+
+        # 1. « je recherche\nun stage » sur 2 lignes détecte cherche_stage=True
+        cv_wrapped = (
+            "Nadia Benali\n"
+            "DEC en Techniques de l'informatique — je recherche\n"
+            "un stage en développement Python / Web.\n"
+            "- Projet : API REST Python FastAPI PostgreSQL Docker Git HTML/CSS JavaScript Linux SQL.\n"
+        )
+        prof = build_candidate_profile_from_text(cv_wrapped)
+        self.assertTrue(prof.cherche_stage)
+        self.assertEqual(prof.niveau_etudes, "Collégial (DEC / AEC)")
+
+        # 2. Pour une étudiante DEC en stage, une offre DEC/Stage passe devant une offre Baccalauréat Intermédiaire
+        dec_offer = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-dec",
+                source_id="111",
+                url="https://example.com/dec",
+                titre="Développeur Python Web",
+                entreprise="Alpha",
+                lieu="Montréal (QC)",
+                niveau_etudes="Collégial (DEC)",
+                competences_cles=["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "SQL"],
+                description="Poste DEC en développement Python FastAPI.",
+            )
+        )
+        bac_offer = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-bac",
+                source_id="222",
+                url="https://example.com/bac",
+                titre="Développeur sites Web",
+                entreprise="Beta",
+                lieu="Montréal (QC)",
+                niveau_etudes="Baccalauréat",
+                competences_cles=["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "SQL"],
+                description="Études: Baccalauréat. ou experience équivalente.",
+            )
+        )
+        m_dec = match_cv_with_offer(prof, dec_offer)
+        m_bac = match_cv_with_offer(prof, bac_offer)
+        self.assertGreater(m_dec.score_ats, m_bac.score_ats)
+        self.assertTrue(any("Baccalauréat" in r for r in m_bac.raisons_score))
+
+        # 3. Web /api/cv-match avec extract_only=True extrait le profil sans lancer le classement
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            c_dir.mkdir(parents=True, exist_ok=True)
+            handler = create_web_handler(data_dir=d_dir, cache_dir=c_dir, project_dir=Path(__file__).parent)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            port = server.server_address[1]
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                html_page = urllib.request.urlopen(f"{base}/").read().decode("utf-8")
+                csrf = _re.search(r'<meta name="csrf-token" content="([^"]+)"', html_page).group(1)
+                req = urllib.request.Request(
+                    f"{base}/api/cv-match",
+                    data=json.dumps({"cv_text": cv_wrapped, "extract_only": True}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
+                    method="POST",
+                )
+                res = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
+                self.assertEqual(res["matches"], [])
+                self.assertIn("Nadia Benali", res["extracted_cv_text"])
+                self.assertTrue(res["profile"]["cherche_stage"])
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

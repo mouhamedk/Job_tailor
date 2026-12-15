@@ -36,4 +36,4 @@ Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 platefor
   - [x] Sécurité `vue_web.py` (`Host`, `Origin`/`Referer`, `Content-Type: application/json`, `X-CSRF-Token`, verrou `409 Conflict`, lecture `.docx`/`.pdf` bornée).
   - [x] Éthique HTTP & résilience (`401/403/429` sans retry + coupe-circuit par source, `robots.txt` fail-closed sauf `404`, écritures atomiques, sources en échec exclues des `disparues`).
   - [x] Intégrité déduplication, cache & historique (`--consolider-data` séparé de l'historique CSV, zéro chaînage inter-sources, `--nettoyer-cache` conservant les pages rejetées valides + compteur `corrompues`).
-  - [x] Honnêteté CV / Scoring / Lettre (aucun diplôme `DEC` ou niveau `Intermédiaire` par défaut, zéro cliché, négations ignorées, score anti-remplissage renommé *Score d'adéquation*, **46 tests unitaires OK**).
+  - [x] Honnêteté CV / Scoring / Lettre (aucun diplôme `DEC` ou niveau `Intermédiaire` par défaut, zéro cliché, négations ignorées, score anti-remplissage renommé *Score d'adéquation*, **47 tests unitaires OK**).

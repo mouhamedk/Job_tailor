@@ -20,7 +20,7 @@
 | [`enrichissement.py`](enrichissement.py) | Nettoyage d'encodage, classification des **14 codes CNP 2021 TI** (sans code forcé par défaut), détection vérifiée des technos TI en ignorant les négations (« aucune connaissance de… », 0 compétence inventée), salaires, séniorité et **17 régions du Québec** via [`regions_quebec.csv`](regions_quebec.csv). |
 | [`pipeline.py`](pipeline.py) | Orchestration avec coupe-circuit par source sur `401/403/429`, fusion inter-sources sans chaînage ni fusion intra-site, historique séparé de `--consolider-data`, écritures atomiques et contrôles `--verifier`. |
 | [`assistant_et_interface.py`](assistant_et_interface.py) | Lecture bornée `.pdf` (max 30 pages) / `.docx` (anti zip-bomb en flux) / `.txt` / `.md` / `.json`, filtres multi-critères, **Score d'adéquation (mots-clés & profil)** (`/100`), plan CV sans invention de diplôme/séniorité, lettre *Vous / Moi / Nous*, format commun (`JobOffer`) et portail HTML statique. |
-| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **46 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML + tests sécurité Web/HTTP/anti-hallucination). |
+| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **47 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML + tests sécurité Web/HTTP/anti-hallucination). |
 
 ---
 
@@ -80,7 +80,7 @@ python poc_guichet_cnp_v2.py --purger
 ### Suite de tests en une commande
 
 ```powershell
-# Mode rapide (~3 s, 100 % hors ligne) : 46 tests unitaires + consolidation + --verifier + filtres + CV/lettre
+# Mode rapide (~3 s, 100 % hors ligne) : 47 tests unitaires + consolidation + --verifier + filtres + CV/lettre
 .\tester_tout.ps1
 
 # Mode complet (purge totale + collecte live respectueuse sans cache + vérification)

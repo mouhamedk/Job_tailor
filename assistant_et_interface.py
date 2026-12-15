@@ -353,7 +353,7 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
 
     wants_stage = bool(
         re.search(
-            r"\b(?:recherche|cherche|disponible\s+pour|objectif|cible)\b[^.\n]{0,45}\b(?:stage|stagiaire|internship|intern)\b"
+            r"\b(?:recherche|cherche|disponible\s+pour|objectif|cible)\b[^.]{0,60}\b(?:stage|stagiaire|internship|intern)\b"
             r"|\b(?:stagiaire\s+en\s+informatique|etudiant\w*\s+au\s+dec)\b",
             norm,
         )
@@ -391,6 +391,26 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
         langues=langs,
         niveau_etudes=edu,
     )
+
+
+def _education_rank(edu_label: Optional[str]) -> Optional[int]:
+    """Retourne le niveau d'études minimal accepté (0=DEP, 1=DEC/Collégial, 2=Bac, 3=Maîtrise, 4=Doctorat)."""
+    if not edu_label:
+        return None
+    norm = _strip_accents(edu_label.lower().strip())
+    if not norm or "non precise" in norm:
+        return None
+    if re.search(r"\b(?:dec|collegial|aec|cegep|non\s+universitaire|college)\b", norm):
+        return 1
+    if re.search(r"\b(?:doctorat|phd)\b", norm):
+        return 4
+    if re.search(r"\b(?:maitrise|master)\b", norm):
+        return 3
+    if re.search(r"\b(?:baccalaureat|bachelor)\b", norm) or ("universit" in norm and "non universit" not in norm):
+        return 2
+    if re.search(r"\b(?:dep|secondaire|professionnel)\b", norm):
+        return 0
+    return None
 
 
 def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> OfferCVMatchResult:
@@ -467,16 +487,49 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
         elif diff == 1:
             level_points = 11.0
             reasons.append(f"Niveau un cran au-dessus ({offer.niveau_seniorite})")
-        else:
+        elif diff == 2:
             level_points = 3.0
             reasons.append(f"Niveau exigeant ({offer.niveau_seniorite})")
+        else:
+            level_points = 0.0
+            reasons.append(f"Niveau très exigeant ({offer.niveau_seniorite})")
 
     total_score = int(round(tech_points + substance_points + domain_points + level_points))
 
-    # Bonus Stage si l'étudiant cherche un stage
-    if profile.cherche_stage and offer.est_stage:
-        total_score = min(100, total_score + 12)
-        reasons.append("Bonus Stage confirmé (+12 pts)")
+    # Alignement du niveau d'études (DEC vs Baccalauréat / Maîtrise)
+    cand_edu_rank = _education_rank(profile.niveau_etudes)
+    off_edu_rank = _education_rank(offer.niveau_etudes)
+    if cand_edu_rank is not None and off_edu_rank is not None:
+        if off_edu_rank > cand_edu_rank:
+            equiv_ok = bool(
+                re.search(
+                    r"equival",
+                    _strip_accents(f"{offer.niveau_etudes or ''} {(offer.description or '')[:500]}".lower()),
+                )
+            )
+            penalty = 8 if equiv_ok else 14
+            total_score -= penalty
+            reasons.append(
+                f"Études demandées : {offer.niveau_etudes} (écart avec votre profil {profile.niveau_etudes}"
+                f"{' — équivalence possible' if equiv_ok else ''}, -{penalty} pts)"
+            )
+        else:
+            total_score = min(100, total_score + 4)
+            reasons.append(f"Formation compatible ({offer.niveau_etudes})")
+
+    # Bonus / ajustement Stage si l'étudiant recherche explicitement un stage
+    if profile.cherche_stage:
+        if offer.est_stage:
+            total_score = min(100, total_score + 12)
+            reasons.append("Bonus Stage confirmé (+12 pts)")
+        else:
+            off_rank_chk = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
+            if off_rank_chk >= 3:
+                total_score -= 12
+                reasons.append("Poste Senior non affiché comme stage (-12 pts)")
+            elif off_rank_chk == 2:
+                total_score -= 6
+                reasons.append("Poste Intermédiaire non affiché comme stage (-6 pts)")
 
     # Garde-fous anti-remplissage / profil vide
     if profile.competences and substance_points == 0.0:

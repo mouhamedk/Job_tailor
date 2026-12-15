@@ -1109,7 +1109,7 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
 
       const list = document.getElementById('jt-cv-matches');
       list.textContent = '';
-      res.matches.forEach(m => list.appendChild(renderOfferCard(m.offer, m)));
+      (res.matches || []).forEach(m => list.appendChild(renderOfferCard(m.offer, m)));
     }}
 
     async function runTailorApplication(overrideOfferId) {{
@@ -1202,7 +1202,7 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
           let bin = '';
           for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
           const b64 = btoa(bin);
-          const payload = {{ top_n: Number(document.getElementById('jt-top-n').value) || 5 }};
+          const payload = {{ extract_only: true }};
           if (lowName.endsWith('.pdf')) payload.pdf_base64 = b64;
           else payload.docx_base64 = b64;
           const res = await apiJson('/api/cv-match', {{
@@ -1212,10 +1212,12 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
           }});
           document.getElementById('jt-cv-text').value = res.extracted_cv_text || '';
           renderCvMatches(res);
-          showBanner('CV importé : ' + file.name, false);
+          showBanner('CV importé : ' + file.name + ' — cliquez sur « Analyser CV & Classer les offres » pour lancer le matching.', false);
         }} else {{
           document.getElementById('jt-cv-text').value = await file.text();
-          showBanner('CV importé : ' + file.name, false);
+          document.getElementById('jt-cv-matches').textContent = '';
+          document.getElementById('jt-cv-profile').textContent = '';
+          showBanner('CV importé : ' + file.name + ' — cliquez sur « Analyser CV & Classer les offres » pour lancer le matching.', false);
         }}
       }} catch (e) {{
         showBanner('Erreur import fichier : ' + e.message, true);
@@ -1720,10 +1722,6 @@ def create_web_handler(
                 return
 
             if route == "/api/cv-match":
-                offers = _safe_load_offers(data_dir)
-                if not offers:
-                    self._send_json({"error": "Aucune offre chargée dans data/offres_unifiees.json."}, HTTPStatus.BAD_REQUEST)
-                    return
                 try:
                     cv_text = _extract_cv_from_body(body)
                 except ValueError as exc:
@@ -1731,6 +1729,20 @@ def create_web_handler(
                     return
                 if not cv_text.strip():
                     self._send_json({"error": "Fournissez le texte du CV ou un fichier .pdf/.docx."}, HTTPStatus.BAD_REQUEST)
+                    return
+                if bool(body.get("extract_only", False)):
+                    profile = build_candidate_profile_from_text(cv_text)
+                    self._send_json(
+                        {
+                            "extracted_cv_text": cv_text,
+                            "profile": asdict(profile),
+                            "matches": [],
+                        }
+                    )
+                    return
+                offers = _safe_load_offers(data_dir)
+                if not offers:
+                    self._send_json({"error": "Aucune offre chargée dans data/offres_unifiees.json."}, HTTPStatus.BAD_REQUEST)
                     return
                 try:
                     top_n = max(1, min(25, int(body.get("top_n") or 5)))
