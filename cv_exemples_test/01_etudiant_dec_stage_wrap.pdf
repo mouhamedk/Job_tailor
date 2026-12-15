@@ -4,50 +4,83 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
 4 0 obj
-<< /Length 821 >>
+<< /Length 1066 >>
 stream
 BT
-/F1 11 Tf
-50 760 Td
-15 TL
-(Nadia Benali | Québec \(QC\) | Français & Anglais) Tj
-T* (------------------------------------------------------------) Tj
-T* (OBJECTIF : Étudiante au DEC en Techniques de l'informatique — Recherche de stage) Tj
+/F1 10.5 Tf
+48 755 Td
+14 TL
+(Nadia Benali) Tj
+T* (Québec \(QC\) | \(418\) 555-0114 | nadia.benali@exemple.ca | github.com/nadiabenali) Tj
+T* (Langues : Français \(courant\), Anglais \(intermédiaire avancé\)) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (OBJECTIF PROFESSIONNEL) Tj
+T* (Étudiante finissante au DEC en Techniques de l'informatique, je recherche un stage) Tj
+T* (de fin d'études \(hiver/printemps\) en développement logiciel ou Web full-stack.) Tj
+T* () Tj
+T* (FORMATION) Tj
+T* (DEC en Techniques de l'informatique — Collège O'Sullivan de Québec \(2023 – 2026\)) Tj
+T* (Cours suivis : Programmation orientée objet, Développement Web, Bases de) Tj
+T* (données relationnelles, Réseaux et systèmes Linux, Sécurité applicative.) Tj
 T* () Tj
 T* (COMPÉTENCES TECHNIQUES) Tj
 T* (Langages : Python, JavaScript, TypeScript, C#, SQL) Tj
-T* (Frameworks & Bases de données : FastAPI, React, Postgre-) Tj
-T* (SQL, MySQL, HTML/CSS) Tj
+T* (Frameworks & Web : FastAPI, React, HTML/CSS, API REST / GraphQL) Tj
+T* (Bases de données : PostgreSQL, MySQL) Tj
 T* (Systèmes & Outils : Docker, Git, Linux, Agile / Scrum) Tj
-T* () Tj
-T* (PROJETS ACADÉMIQUES & RÉALISATIONS) Tj
-T* (- Conception et développe-) Tj
-T* (  ment d'une API REST sécurisée avec Python, FastAPI) Tj
-T* (  et PostgreSQL pour la gestion d'inventaire.) Tj
-T* (- Création d'une interface Web réactive en React et) Tj
-T* (  TypeScript avec conteneurisation Docker et tests.) Tj
 ET
 endstream
 endobj
 5 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
 endobj
+6 0 obj
+<< /Length 960 >>
+stream
+BT
+/F1 10.5 Tf
+48 755 Td
+14 TL
+(PROJETS ACADÉMIQUES \(PAGE 2\)) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (- Conception et développe-) Tj
+T* (  ment d'une API REST sécurisée avec Python, FastAPI et Postgre-) Tj
+T* (  SQL pour la gestion d'inventaire et le suivi des commandes.) Tj
+T* (- Création d'une interface Web réactive en React et TypeScript) Tj
+T* (  connectée à l'API, avec conteneurisation Docker et tests unitaires.) Tj
+T* (- Administration d'un serveur Linux \(Ubuntu\) et automatisation de) Tj
+T* (  sauvegardes de base de données MySQL via scripts Bash.) Tj
+T* () Tj
+T* (EXPÉRIENCE DE TRAVAIL \(HORS TI\)) Tj
+T* (- Caissière et commis au service — Pharmacie Saint-Jean \(Québec\) | 2023 – 2025) Tj
+T* (  Accueil des clients, gestion des transactions et travail d'équipe.) Tj
+T* () Tj
+T* (QUALITÉS & IMPLICATIONS) Tj
+T* (Participation au club informatique du collège, autonomie, esprit d'analyse.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
 xref
-0 6
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000121 00000 n 
-0000000218 00000 n 
-0000001090 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000001342 00000 n 
+0000001468 00000 n 
+0000002479 00000 n 
 trailer
-<< /Size 6 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-1216
+2605
 %%EOF

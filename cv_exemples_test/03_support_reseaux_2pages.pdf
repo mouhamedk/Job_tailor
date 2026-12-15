@@ -10,21 +10,29 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
 4 0 obj
-<< /Length 501 >>
+<< /Length 1037 >>
 stream
 BT
-/F1 11 Tf
-50 760 Td
-15 TL
+/F1 10.5 Tf
+48 755 Td
+14 TL
 (Lucas Gagnon) Tj
-T* (Lévis, QC | Français | Recherche un poste junior TI) Tj
-T* (============================================================) Tj
-T* (FORMATION : DEC en gestion de réseaux informatiques) Tj
+T* (Lévis, QC | \(418\) 555-0166 | lucas.gagnon@exemple.ca) Tj
+T* (Langues : Français \(langue maternelle\), Anglais \(fonctionnel — documentation\)) Tj
+T* (========================================================================) Tj
+T* (PROFIL PROFESSIONNEL) Tj
+T* (Technicien en informatique diplômé d'un DEC en gestion de réseaux avec) Tj
+T* (1 an d'expérience en soutien technique N1/N2, administration Windows Server,) Tj
+T* (Microsoft 365 et dépannage d'infrastructures réseau VLAN / VPN.) Tj
 T* () Tj
 T* (COMPÉTENCES TECHNIQUES) Tj
-T* (Support : Soutien TI / Helpdesk | ServiceNow / Jira / ITIL) Tj
-T* (Systèmes : Windows Server | Microsoft 365 / SharePoint | Linux) Tj
-T* (Réseaux & Automatisation : Réseaux \(TCP/IP, VLAN, VPN\) | PowerShell / Bash) Tj
+T* (Support & ITSM    | Soutien TI / Helpdesk, ServiceNow / Jira / ITIL) Tj
+T* (Systèmes & Cloud  | Windows Server \(Active Directory\), Microsoft 365 / SharePoint, Linux) Tj
+T* (Réseaux & Scripts | Réseaux \(TCP/IP, VLAN, VPN\), PowerShell / Bash) Tj
+T* () Tj
+T* (FORMATION & CERTIFICATIONS) Tj
+T* (DEC en gestion de réseaux informatiques — Cégep de Lévis \(2022 – 2025\)) Tj
+T* (Attestation ITIL v4 Foundation — Préparation interne \(2025\)) Tj
 ET
 endstream
 endobj
@@ -32,20 +40,26 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
 endobj
 6 0 obj
-<< /Length 551 >>
+<< /Length 946 >>
 stream
 BT
-/F1 11 Tf
-50 760 Td
-15 TL
-(EXPÉRIENCE PROFESSIONNELLE \(PAGE 2\)) Tj
-T* (------------------------------------------------------------) Tj
-T* (- Technicien en soutien informatique \(stage d'été\) — Cégep Beauce :) Tj
-T* (  Soutien aux utilisateurs niveau 1/2 pour 150 postes sous Windows) Tj
-T* (  Server et Linux avec suivi des billets dans ServiceNow et Jira.) Tj
-T* (- Projet d'infrastructure réseau :) Tj
-T* (  Configuration de commutateurs, segmentation VLAN, accès VPN) Tj
-T* (  et déploiement automatisé par scripts PowerShell et Bash.) Tj
+/F1 10.5 Tf
+48 755 Td
+14 TL
+(EXPÉRIENCES PROFESSIONNELLES \(PAGE 2\)) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (- Technicien en soutien informatique — Groupe Industriel Chaudière \(Lévis\)) Tj
+T* (  Mai 2025 – Présent) Tj
+T* (  Support technique de niveau 1 et 2 auprès de 180 employés sur site et à) Tj
+T* (  distance, résolution de billets dans ServiceNow et Jira \(SLA respecté à 95 %\).) Tj
+T* (  Gestion des comptes Active Directory sous Windows Server et des licences) Tj
+T* (  Microsoft 365 / SharePoint.) Tj
+T* (- Stagiaire en infrastructure réseau — Cégep de Lévis \(Janvier 2025 – Avril 2025\)) Tj
+T* (  Configuration de commutateurs, segmentation VLAN, mise en place de tunnels) Tj
+T* (  VPN et déploiement automatisé de postes via scripts PowerShell et Bash.) Tj
+T* () Tj
+T* (PROJETS TECHNIQUES) Tj
+T* (- Déploiement d'un laboratoire Linux \(Ubuntu Server\) pour tests DNS/DHCP.) Tj
 ET
 endstream
 endobj
@@ -59,11 +73,11 @@ xref
 0000000064 00000 n 
 0000000127 00000 n 
 0000000224 00000 n 
-0000000776 00000 n 
-0000000902 00000 n 
-0000001504 00000 n 
+0000001313 00000 n 
+0000001439 00000 n 
+0000002436 00000 n 
 trailer
 << /Size 8 /Root 1 0 R >>
 startxref
-1630
+2562
 %%EOF

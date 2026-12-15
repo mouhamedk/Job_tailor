@@ -4,48 +4,79 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
 4 0 obj
-<< /Length 809 >>
+<< /Length 1012 >>
 stream
 BT
-/F1 11 Tf
-50 760 Td
-15 TL
-(Marc-Antoine Roy — Québec, QC) Tj
-T* (Maîtrise en génie informatique | 4 ans d'expérience | Français, Anglais) Tj
-T* (------------------------------------------------------------) Tj
-T* (EXPÉRIENCE EN DATA, IA & DEVOPS CLOUD) Tj
-T* (- Spécialiste Cloud & DevOps — Nuage Québec \(2022–2026\) :) Tj
-T* (  Déploiement d'infrastructures AWS et Kubernetes avec) Tj
-T* (  Terraform, pipelines CI/CD, Docker et administration Linux.) Tj
-T* (- Projet d'analyse prédictive :) Tj
-T* (  Pipelines ETL en Python et SQL sur PostgreSQL avec) Tj
-T* (  modèles IA / Machine Learning et tableaux Power BI.) Tj
+/F1 10.5 Tf
+48 755 Td
+14 TL
+(Marc-Antoine Roy) Tj
+T* (Québec, QC | \(418\) 555-0189 | ma.roy@exemple.ca | linkedin.com/in/maroy) Tj
+T* (Français \(langue maternelle\) | Anglais \(bilingue professionnel\)) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (PROFIL) Tj
+T* (Spécialiste Data, IA et DevOps Cloud titulaire d'une Maîtrise en génie) Tj
+T* (informatique, cumulant 4 ans d'expérience en architecture cloud AWS/Azure,) Tj
+T* (orchestration Kubernetes et pipelines de données Python / Machine Learning.) Tj
 T* () Tj
-T* (COMPÉTENCES) Tj
-T* (Python | SQL | PostgreSQL | IA / Machine Learning | Power BI / Tableau) Tj
-T* (AWS | Azure | Kubernetes | Docker | Terraform | CI/CD | Linux | Git) Tj
+T* (COMPÉTENCES CLÉS) Tj
+T* (Cloud & Orchestration : AWS, Azure, Kubernetes, Docker, Terraform, CI/CD) Tj
+T* (Data & IA             : Python, SQL, PostgreSQL, IA / Machine Learning, Power BI / Tableau) Tj
+T* (Systèmes              : Linux, Git, PowerShell / Bash) Tj
+T* () Tj
+T* (FORMATION) Tj
+T* (Maîtrise en génie informatique — Polytechnique Montréal \(2020 – 2022\)) Tj
+T* (Baccalauréat en génie logiciel — Université Laval \(2016 – 2020\)) Tj
 ET
 endstream
 endobj
 5 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
 endobj
+6 0 obj
+<< /Length 904 >>
+stream
+BT
+/F1 10.5 Tf
+48 755 Td
+14 TL
+(EXPÉRIENCES PROFESSIONNELLES \(PAGE 2\)) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (- Spécialiste Cloud & DevOps — Nuage Québec Inc. \(2023 – Présent\)) Tj
+T* (  Conception et automatisation d'infrastructures AWS et Kubernetes avec) Tj
+T* (  Terraform, gestion de pipelines CI/CD, conteneurisation Docker et) Tj
+T* (  administration de grappes Linux en production haute disponibilité.) Tj
+T* (- Analyste Data & Machine Learning — Analytique Saint-Laurent \(2022 – 2023\)) Tj
+T* (  Développement de pipelines ETL en Python et SQL sur PostgreSQL et Azure,) Tj
+T* (  entraînement de modèles prédictifs IA / Machine Learning et création de) Tj
+T* (  tableaux de bord décisionnels sous Power BI et Tableau.) Tj
+T* () Tj
+T* (PROJETS & CONFÉRENCES) Tj
+T* (- Automatisation de déploiements GitOps et observabilité de conteneurs.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
 xref
-0 6
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000121 00000 n 
-0000000218 00000 n 
-0000001078 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000001288 00000 n 
+0000001414 00000 n 
+0000002369 00000 n 
 trailer
-<< /Size 6 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-1204
+2495
 %%EOF
