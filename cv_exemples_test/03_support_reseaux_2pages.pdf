@@ -4,80 +4,103 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
 4 0 obj
-<< /Length 1037 >>
-stream
-BT
-/F1 10.5 Tf
-48 755 Td
-14 TL
-(Lucas Gagnon) Tj
-T* (Lévis, QC | \(418\) 555-0166 | lucas.gagnon@exemple.ca) Tj
-T* (Langues : Français \(langue maternelle\), Anglais \(fonctionnel — documentation\)) Tj
-T* (========================================================================) Tj
-T* (PROFIL PROFESSIONNEL) Tj
-T* (Technicien en informatique diplômé d'un DEC en gestion de réseaux avec) Tj
-T* (1 an d'expérience en soutien technique N1/N2, administration Windows Server,) Tj
-T* (Microsoft 365 et dépannage d'infrastructures réseau VLAN / VPN.) Tj
-T* () Tj
-T* (COMPÉTENCES TECHNIQUES) Tj
-T* (Support & ITSM    | Soutien TI / Helpdesk, ServiceNow / Jira / ITIL) Tj
-T* (Systèmes & Cloud  | Windows Server \(Active Directory\), Microsoft 365 / SharePoint, Linux) Tj
-T* (Réseaux & Scripts | Réseaux \(TCP/IP, VLAN, VPN\), PowerShell / Bash) Tj
-T* () Tj
-T* (FORMATION & CERTIFICATIONS) Tj
-T* (DEC en gestion de réseaux informatiques — Cégep de Lévis \(2022 – 2025\)) Tj
-T* (Attestation ITIL v4 Foundation — Préparation interne \(2025\)) Tj
-ET
-endstream
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
 endobj
 6 0 obj
-<< /Length 946 >>
+<< /Length 3672 >>
 stream
-BT
-/F1 10.5 Tf
-48 755 Td
-14 TL
-(EXPÉRIENCES PROFESSIONNELLES \(PAGE 2\)) Tj
-T* (------------------------------------------------------------------------) Tj
-T* (- Technicien en soutien informatique — Groupe Industriel Chaudière \(Lévis\)) Tj
-T* (  Mai 2025 – Présent) Tj
-T* (  Support technique de niveau 1 et 2 auprès de 180 employés sur site et à) Tj
-T* (  distance, résolution de billets dans ServiceNow et Jira \(SLA respecté à 95 %\).) Tj
-T* (  Gestion des comptes Active Directory sous Windows Server et des licences) Tj
-T* (  Microsoft 365 / SharePoint.) Tj
-T* (- Stagiaire en infrastructure réseau — Cégep de Lévis \(Janvier 2025 – Avril 2025\)) Tj
-T* (  Configuration de commutateurs, segmentation VLAN, mise en place de tunnels) Tj
-T* (  VPN et déploiement automatisé de postes via scripts PowerShell et Bash.) Tj
-T* () Tj
-T* (PROJETS TECHNIQUES) Tj
-T* (- Déploiement d'un laboratoire Linux \(Ubuntu Server\) pour tests DNS/DHCP.) Tj
-ET
+0.090 0.130 0.210 rg 0.0 0.0 200.0 792.0 re f
+0.900 0.980 0.960 rg 200.0 700.0 412.0 92.0 re f
+2.50 w 0.050 0.580 0.530 RG 200.0 700.0 m 612.0 700.0 l S
+BT /F2 10.5 Tf 0.450 0.920 0.850 rg 22.0 740.0 Td (COORDONNÉES) Tj ET
+BT /F1 9.0 Tf 1.000 1.000 1.000 rg 22.0 724.0 Td (Lévis, QC) Tj ET
+BT /F1 9.0 Tf 1.000 1.000 1.000 rg 22.0 710.0 Td (\(418\) 555-0166) Tj ET
+BT /F1 9.0 Tf 1.000 1.000 1.000 rg 22.0 696.0 Td (lucas.gagnon@exemple.ca) Tj ET
+BT /F2 10.5 Tf 0.450 0.920 0.850 rg 22.0 666.0 Td (COMPÉTENCES CLÉS) Tj ET
+0.160 0.240 0.350 rg 20.0 646.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 650.5 Td (Soutien TI / Helpdesk) Tj ET
+0.160 0.240 0.350 rg 20.0 624.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 628.5 Td (Windows Server / AD) Tj ET
+0.160 0.240 0.350 rg 20.0 602.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 606.5 Td (Microsoft 365 / SharePoint) Tj ET
+0.160 0.240 0.350 rg 20.0 580.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 584.5 Td (Réseaux \(TCP/IP, VLAN, VPN\)) Tj ET
+0.160 0.240 0.350 rg 20.0 558.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 562.5 Td (ServiceNow / Jira / ITIL) Tj ET
+0.160 0.240 0.350 rg 20.0 536.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 540.5 Td (Linux \(Ubuntu Server\)) Tj ET
+0.160 0.240 0.350 rg 20.0 514.0 160.0 17.0 re f
+BT /F2 8.2 Tf 1.000 1.000 1.000 rg 26.0 518.5 Td (PowerShell / Bash) Tj ET
+BT /F2 10.5 Tf 0.450 0.920 0.850 rg 22.0 478.0 Td (LANGUES) Tj ET
+BT /F1 8.8 Tf 1.000 1.000 1.000 rg 22.0 462.0 Td (Français : Langue maternelle) Tj ET
+BT /F1 8.8 Tf 1.000 1.000 1.000 rg 22.0 449.0 Td (Anglais : Technique / fonctionnel) Tj ET
+BT /F2 24.0 Tf 0.090 0.130 0.210 rg 222.0 750.0 Td (Lucas Gagnon) Tj ET
+BT /F2 10.5 Tf 0.050 0.580 0.530 rg 222.0 725.0 Td (Technicien en soutien informatique & réseaux \(Junior / DEC\)) Tj ET
+BT /F2 11.5 Tf 0.090 0.130 0.210 rg 222.0 668.0 Td (PROFIL PROFESSIONNEL) Tj ET
+1.40 w 0.050 0.580 0.530 RG 222.0 662.0 m 584.0 662.0 l S
+BT /F1 9.4 Tf 0.120 0.160 0.230 rg 222.0 646.0 Td (Technicien en informatique diplômé d'un DEC en gestion de réseaux avec) Tj ET
+BT /F1 9.4 Tf 0.120 0.160 0.230 rg 222.0 632.0 Td (1 an d'expérience en soutien technique N1/N2, administration Windows Server,) Tj ET
+BT /F1 9.4 Tf 0.120 0.160 0.230 rg 222.0 618.0 Td (Microsoft 365 et dépannage d'infrastructures réseau VLAN / VPN.) Tj ET
+BT /F2 11.5 Tf 0.090 0.130 0.210 rg 222.0 590.0 Td (FORMATION & CERTIFICATIONS) Tj ET
+1.40 w 0.050 0.580 0.530 RG 222.0 584.0 m 584.0 584.0 l S
+BT /F2 9.8 Tf 0.120 0.160 0.230 rg 222.0 568.0 Td (DEC en gestion de réseaux informatiques — Cégep de Lévis) Tj ET
+BT /F3 9.0 Tf 0.350 0.420 0.520 rg 222.0 555.0 Td (2022 – 2025) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 222.0 539.0 Td (Attestation ITIL v4 Foundation — Préparation interne \(2025\)) Tj ET
+BT /F2 11.5 Tf 0.090 0.130 0.210 rg 222.0 513.0 Td (EXPÉRIENCES PROFESSIONNELLES) Tj ET
+1.40 w 0.050 0.580 0.530 RG 222.0 507.0 m 584.0 507.0 l S
+BT /F2 9.8 Tf 0.120 0.160 0.230 rg 222.0 491.0 Td (Technicien en soutien informatique — Groupe Industriel Chaudière) Tj ET
+BT /F3 8.8 Tf 0.350 0.420 0.520 rg 222.0 478.0 Td (Lévis, QC  |  Mai 2025 – Présent) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 464.0 Td (- Support technique de niveau 1 et 2 auprès de 180 employés sur site) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 450.0 Td (  et à distance via ServiceNow et Jira \(SLA respecté à 95 %\).) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 436.0 Td (- Gestion des comptes Active Directory sous Windows Server et) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 422.0 Td (  attribution des licences Microsoft 365 / SharePoint.) Tj ET
+
 endstream
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 871 >>
+stream
+0.090 0.130 0.210 rg 0.0 0.0 200.0 792.0 re f
+BT /F2 11.0 Tf 0.450 0.920 0.850 rg 22.0 745.0 Td (Lucas Gagnon — Page 2) Tj ET
+BT /F2 11.5 Tf 0.090 0.130 0.210 rg 222.0 740.0 Td (STAGES & PROJETS INFRASTRUCTURE \(PAGE 2\)) Tj ET
+1.40 w 0.050 0.580 0.530 RG 222.0 734.0 m 584.0 734.0 l S
+BT /F2 9.8 Tf 0.120 0.160 0.230 rg 222.0 716.0 Td (Stagiaire en infrastructure réseau — Cégep de Lévis) Tj ET
+BT /F3 8.8 Tf 0.350 0.420 0.520 rg 222.0 703.0 Td (Janvier 2025 – Avril 2025) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 689.0 Td (- Configuration de commutateurs, segmentation VLAN, mise en place de) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 675.0 Td (  tunnels VPN et déploiement automatisé par scripts PowerShell et Bash.) Tj ET
+BT /F1 9.2 Tf 0.120 0.160 0.230 rg 224.0 661.0 Td (- Déploiement d'un laboratoire Linux \(Ubuntu Server\) pour tests DNS/DHCP.) Tj ET
+
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
 endobj
 xref
-0 8
+0 10
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
 0000000127 00000 n 
 0000000224 00000 n 
-0000001313 00000 n 
-0000001439 00000 n 
-0000002436 00000 n 
+0000000326 00000 n 
+0000000431 00000 n 
+0000004155 00000 n 
+0000004301 00000 n 
+0000005223 00000 n 
 trailer
-<< /Size 8 /Root 1 0 R >>
+<< /Size 10 /Root 1 0 R >>
 startxref
-2562
+5369
 %%EOF
