@@ -57,13 +57,6 @@ def build_cnp_search_url(
 def parse_search_results_html(html_text: str) -> list[JobBankOffer]:
     """Extrait les cartes d'offres de la page de résultats Guichet-Emplois."""
     soup = BeautifulSoup(html_text, "html.parser")
-
-    noc_node = soup.select_one("span.aa_jobbank_job_noccode")
-    if noc_node:
-        noc_code = _clean_text(noc_node.get_text(" ", strip=True))
-        if noc_code in CNP_2021_TI_DICT:
-            offer.code_cnp = noc_code
-            offer.origine_cnp = "officiel"
     offers: list[JobBankOffer] = []
     seen_ids: set[str] = set()
 
