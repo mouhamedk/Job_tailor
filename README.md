@@ -2,7 +2,7 @@
 
 **Auteur :** Mamadou (`mouhamedk`)  
 **Dépôt :** `https://github.com/mouhamedk/Job_tailor`  
-**Date de mise à jour :** 15 décembre 2026
+**Date de mise à jour :** 16 décembre 2026
 
 **JobTailor** est une application Python complète (CLI + interface Web locale + portail HTML autonome) qui collecte de manière respectueuse des offres d'emploi et de stage en TI sur **5 plateformes québécoises et canadiennes**, vérifie et assainit les données **sans jamais inventer de compétences**, classe les offres selon le CV du candidat (`.pdf`, `.docx`, `.txt`, `.md`, `.json`), et génère un **plan d'adaptation du CV** ainsi qu'une **lettre de motivation personnalisée** (*Vous / Moi / Nous*) prête à copier ou télécharger.
 
@@ -24,21 +24,21 @@
 
 ---
 
-## 2. Jeu de données vérifié (consolidé le 15 décembre 2026)
+## 2. Jeu de données vérifié (collecté le 16 décembre 2026)
 
 | Source | Offres retenues | Mode de collecte & conformité |
 | --- | :-: | --- |
-| **Talent.com Canada** | **72** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` strict, délai `2.0 s`) |
-| **Jobboom Québec** | **69** | Catégorie TI `_i10lfr` + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
-| **Guichet-Emplois Canada** | **61** | Recherche CNP TI (`fsrc=16` direct priorisé + page générale), `span.aa_jobbank_job_noccode` (`robots.txt` strict, `Crawl-delay: 5.0 s` appliqué) |
-| **Jobillico Québec** | **36** | Requêtes TI Québec + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
+| **Jobboom Québec** | **71** | Catégorie TI `_i10lfr` + JSON-LD `JobPosting` (`robots.txt` strict, délai `1.5–2.0 s`) |
+| **Talent.com Canada** | **71** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` strict, délai `1.5–2.0 s`) |
+| **Guichet-Emplois Canada** | **66** | Recherche CNP TI (`fsrc=16` direct priorisé + page générale), `span.aa_jobbank_job_noccode` (`robots.txt` strict, `Crawl-delay: 5.0 s` appliqué) |
+| **Jobillico Québec** | **36** | Requêtes TI Québec + JSON-LD `JobPosting` (`robots.txt` strict, délai `1.5–2.0 s`) |
 | **Remotive API** | **4** | API publique télétravail Canada, plafond strict **≤ 2 requêtes par passe** + cache 24 h |
-| **Total unifié (`data/offres_unifiees.json`)** | **242** | Après **7 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-15** |
+| **Total unifié (`data/offres_unifiees.json`)** | **248** | Après **8 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-16** |
 
 Indicateurs de qualité mesurés par `--verifier` (**21/21 PASS**) :
-- **239 / 242 (98,8 %)** disposent d'une description complète (les `3` restantes sont clairement signalées comme `Résumé partenaire`).
-- **210 / 242** mentionnent explicitement des compétences techniques ; les **32** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
-- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **242 / 242** conformes au format commun `JobOffer` (18 champs).
+- **243 / 248 (98,0 %)** disposent d'une description complète (les `5` restantes sont clairement signalées comme `Résumé partenaire`).
+- **210 / 248** mentionnent explicitement des compétences techniques ; les **38** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
+- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **248 / 248** conformes au format commun `JobOffer` (18 champs).
 
 ---
 
@@ -104,6 +104,7 @@ Ce projet prolonge l'atelier collectif **`jobs-insights`** du cours **420-SV2-OQ
 
 ## 5. Documentation complémentaire
 
+- [`FICHE_PRESENTATION.md`](FICHE_PRESENTATION.md) : synthèse technique et fonctionnelle du projet (architecture, collecte éthique, fusion, moteur CV/Lettre et limites).
 - [`VALIDATION.md`](VALIDATION.md) : validation critique avant/après, protocole cas réel et limites connues.
 - [`PRESENTATION_DIAPOS.md`](PRESENTATION_DIAPOS.md) : plan structuré des 6 parties pour la présentation du 16 décembre 2026.
 - [`note.md`](note.md) & [`plan.md`](plan.md) : synthèse technique et journal d'évolution par lots.

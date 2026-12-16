@@ -1,6 +1,6 @@
 # Support de présentation — JobTailor (16 décembre 2026)
 
-Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusivement sur les mesures vérifiées du dépôt au **15 décembre 2026**.
+Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusivement sur les mesures vérifiées du dépôt au **16 décembre 2026**.
 
 ---
 
@@ -9,10 +9,10 @@ Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusive
 - **Objectif de JobTailor :** Centraliser des offres TI québécoises/canadiennes **fraîches et vérifiées**, les filtrer selon le profil recherché, calculer une adéquation CV transparente **sans jamais inventer de compétences**, et produire un dossier de candidature exploitable (plan CV + lettre *Vous / Moi / Nous*).
 
 ## Diapo 2 — Architecture & Collecte multi-sources respectueuse (Partie 2)
-- **5 sources complémentaires (`242` offres TI 2026 uniques le 15 déc. 2026) :**
-  - Guichet-Emplois Canada (`61`, recherche CNP TI + priorité directe `fsrc=16` + code officiel `aa_jobbank_job_noccode`)
-  - Talent.com Canada (`72`, JSON-LD + géolocalisation GPS)
-  - Jobboom Québec (`69`, catégorie TI `_i10lfr` + JSON-LD)
+- **5 sources complémentaires (`248` offres TI 2026 uniques le 16 déc. 2026) :**
+  - Guichet-Emplois Canada (`66`, recherche CNP TI + priorité directe `fsrc=16` + code officiel `aa_jobbank_job_noccode`)
+  - Talent.com Canada (`71`, JSON-LD + géolocalisation GPS)
+  - Jobboom Québec (`71`, catégorie TI `_i10lfr` + JSON-LD)
   - Jobillico Québec (`36`, JSON-LD `JobPosting`)
   - Remotive API (`4`, télétravail Canada)
 - **Respect des plateformes :**
@@ -23,9 +23,9 @@ Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusive
 
 ## Diapo 3 — Assainissement des données & Zéro invention (Partie 3)
 - **Audit critique & durcissement (jusqu'au 15 déc. 2026) :**
-  - **Zéro compétence inventée :** suppression de `CNP_DEFAULT_SKILLS`, du forçage `21222` et filtrage des mentions niées (`32 / 242` offres sans outil nommé gardent honnêtement `[]`).
-  - **Élimination du bruit Workada / hors-TI :** passage de `218 / 225` annonces Workada à **`1 / 242`** (poste TI vérifié) et rejet des postes d'enseignement hors cible praticien TI.
-  - **Qualité mesurée :** `239 / 242` vraies descriptions (**98,8 %**), `0` offre expirée au 15 déc., `0` artefact critique d'encodage, `7` doublons inter-sources fusionnés sans perte (`doublons`), export **Format Commun `JobOffer` (18 champs)**.
+  - **Zéro compétence inventée :** suppression de `CNP_DEFAULT_SKILLS`, du forçage `21222` et filtrage des mentions niées (`38 / 248` offres sans outil nommé gardent honnêtement `[]`).
+  - **Élimination du bruit Workada / hors-TI :** passage de `218 / 225` annonces Workada à **`1 / 248`** (poste TI vérifié) et rejet des postes d'enseignement hors cible praticien TI.
+  - **Qualité mesurée :** `243 / 248` vraies descriptions (**98,0 %**), `0` offre expirée au 16 déc., `0` artefact critique d'encodage, `8` doublons inter-sources fusionnés sans perte (`doublons`), export **Format Commun `JobOffer` (18 champs)**.
 
 ## Diapo 4 — Expérience Web JobTailor & Aide à la candidature (Partie 4)
 - **Interface Web orientée candidat (`vue_web.py` / `127.0.0.1:8000`) :**
@@ -42,5 +42,5 @@ Plan structuré selon les **6 parties obligatoires** (§10.1) et basé exclusive
 
 ## Diapo 6 — Bilan, Tests & Perspectives (Partie 6)
 - **Qualité logicielle :** **50/50** tests unitaires hors ligne, validation automatique **21/21 PASS**, durcissement Web (`Host`/`Origin`/`X-CSRF-Token`/verrou `409`), protection XSS (`textContent`), bornage HTTP/ZIP/PDF (30 pages max), arrêt strict `401/403/429` sans retry et `robots.txt` *fail-closed*.
-- **Limites identifiées avec lucidité :** portée `robots.txt` vs CGU des portails commerciaux, faible volume saisonnier de stages purs en décembre (`3 / 242` → cibler aussi les `27` postes *Junior / DEC*), dépendance des PDF natifs (sans OCR) et matching déterministe sans LLM.
+- **Limites identifiées avec lucidité :** portée `robots.txt` vs CGU des portails commerciaux, faible volume saisonnier de stages purs en décembre (`3 / 248` → cibler aussi les `30` postes *Junior / DEC*), dépendance des PDF natifs (sans OCR) et matching déterministe sans LLM.
 - **Évolutions possibles :** module LLM optionnel contrôlé (strictement contraint aux faits du CV), OCR pour PDF scannés, alertes planifiées hebdomadaires sur `--nouveautes`.

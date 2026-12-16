@@ -1,5 +1,60 @@
 [
   {
+    "id": "ge-50925217",
+    "source_id": "50925217",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50925217",
+    "titre": "développeur/développeuse de jeux d'ordinateur",
+    "titre_employeur": null,
+    "code_cnp": "21232",
+    "cnp_title": "développeur/développeuse de jeux d'ordinateur",
+    "domaine_ti": "tech_backend",
+    "entreprise": "Wallrus Creative Technologies",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": "H2S 1W9",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Guichet-Emplois",
+    "url_partenaire": null,
+    "date_publication": "2026-12-14",
+    "date_fin": "2026-12-28",
+    "type_poste": "Durée fixe ou contrat Temps plein, 37,5 heures par semaine",
+    "modalite": "Hybride",
+    "niveau_etudes": "Baccalauréat",
+    "experience_requise": "3 ans à moins de 5 ans",
+    "niveau_seniorite": "Intermédiaire",
+    "salaire": "46,10 $ de l'heure",
+    "salaire_min": 46.1,
+    "salaire_max": 46.1,
+    "unite_salaire": "heure",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      "C++"
+    ],
+    "missions_cles": [
+      "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels",
+      "Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée",
+      "Communiquer les problèmes techniques, les processus et les solutions",
+      "Prêter assistance dans la collecte et la documentation des besoins des utilisateurs",
+      "Rechercher et évaluer un grand nombre de produits logiciels",
+      "Programmer des logiciels d'animation en fonction de spécifications prédéfinies pour des CD, DVD, cartouches de jeux vidéo interactifs et des applications Internet"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 53,
+    "http_status": 200,
+    "content_hash": "d7f294ab670ee0ce",
+    "description": "Études: Baccalauréat. ou experience équivalente. Milieu de travail: Studio de conception de jeux vidéos. Société fermée, société par actions ou entreprise privée. Société de services. Société de génie logiciel. Tâches: Écrire, modifier, intégrer et mettre à l'essai le code des logiciels. Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée. Communiquer les problèmes techniques, les processus et les solutions. Prêter assistance dans la collecte et la documentation des besoins des utilisateurs. Rechercher et évaluer un grand nombre de produits logiciels. Programmer des logiciels d'animation en fonction de spécifications prédéfinies pour des CD, DVD, cartouches de jeux vidéo interactifs et des applications Internet. Systèmes de gestion (sig ou bd): MAC. Adobe Photoshop. C. C++. Perforce. Unreal Engine. Expérience en utilisation de matériel et de machinerie: Mélangeur. Spécialisation ou expérience: Modélisation 3D. Domaine de spécialisation: Mise à l'essai. Conditions de travail et capacités physiques: Milieu où les activités se déroulent à un rythme rapide. Travail sous pression. Délais serrés. Qualités personnelles: Esprit d'initiative. Esprit d'équipe. Créativité. Sens des responsabilités. Débrouillardise. Questions de sélection: Possédez-vous les certifications requises mentionnées dans l'offre d'emploi?. Avez-vous les compétences linguistiques requises, comme précisé dans l'offre d'emploi (français ou anglais)?. Expérience: 3 ans à moins de 5 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Prestations d'invalidité. Régime de soins de santé. Protection pour services paramédicaux. Avantages financiers: Assurance de groupe. Assurance-vie. Régime enregistré d'épargne-retraite (REER). Avantages à long terme: Prestations de maternité et parentales. Autres avantages: Apprentissage/formation payés par l'employeur. Commodités sur place. Congés rémunérés (journées personnelles ou de bénévolat). Occasions de développement de l'esprit d'équipe. Assurance voyage. Semaine de travail variable ou comprimée.",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": true,
+    "date_extraction": "2026-12-16T13:35:45.538848+00:00"
+  },
+  {
     "id": "ge-50921514",
     "source_id": "50921514",
     "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50921514",
@@ -45,7 +100,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.696112+00:00"
+    "date_extraction": "2026-12-16T13:35:45.566930+00:00"
   },
   {
     "id": "ge-50921154",
@@ -95,7 +150,7 @@
       "Communiquer les problèmes techniques, les processus et les solutions",
       "Préparer les rapports, manuels et autres documents sur l'état, l'exploitation et l'entretien des logiciels",
       "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels destinés au commerce électronique ou à toute autre application Internet",
-      "Systèmes de gestion (sig ou bd): Microsoft Visual Studio."
+      "Tâches: Écrire, modifier, intégrer et mettre à l'essai le code des logiciels"
     ],
     "latitude": null,
     "longitude": null,
@@ -107,7 +162,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.712148+00:00"
+    "date_extraction": "2026-12-16T13:35:45.568434+00:00"
   },
   {
     "id": "ge-50895423",
@@ -160,7 +215,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.717688+00:00"
+    "date_extraction": "2026-12-16T13:35:45.570055+00:00"
   },
   {
     "id": "ge-50891181",
@@ -217,7 +272,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.720241+00:00"
+    "date_extraction": "2026-12-16T13:35:45.572662+00:00"
   },
   {
     "id": "ge-50889960",
@@ -257,8 +312,8 @@
       "SQL Server / Oracle"
     ],
     "missions_cles": [
-      "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels.",
-      "Communiquer les problèmes techniques, les processus et les solutions.",
+      "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels",
+      "Communiquer les problèmes techniques, les processus et les solutions",
       "Titres de compétence (certificats, permis, affiliations, cours, etc.): Programmeur diplômé/programmeuse diplômée.",
       "Tâches: Écrire, modifier, intégrer et mettre à l'essai le code des logiciels",
       "Systèmes de gestion (sig ou bd): SQL"
@@ -273,7 +328,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.721756+00:00"
+    "date_extraction": "2026-12-16T13:35:45.574167+00:00"
   },
   {
     "id": "ge-50889948",
@@ -330,7 +385,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.723314+00:00"
+    "date_extraction": "2026-12-16T13:35:45.575708+00:00"
   },
   {
     "id": "ge-50889858",
@@ -370,8 +425,8 @@
       "Analyser et interpréter les données",
       "Présenter et expliquer les propositions aux clients",
       "Analyser des données",
-      "Systèmes de gestion (sig ou bd): Test de performance.",
-      "Domaine d'expérience de travail: Planification stratégique."
+      "Science et technologie",
+      "Entreprise de fabrication de matériel électronique, électrique ou aérospatial"
     ],
     "latitude": null,
     "longitude": null,
@@ -383,7 +438,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.725048+00:00"
+    "date_extraction": "2026-12-16T13:35:45.577408+00:00"
   },
   {
     "id": "ge-50889857",
@@ -438,7 +493,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.726423+00:00"
+    "date_extraction": "2026-12-16T13:35:45.578780+00:00"
   },
   {
     "id": "ge-50878789",
@@ -505,7 +560,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.727844+00:00"
+    "date_extraction": "2026-12-16T13:35:45.580216+00:00"
   },
   {
     "id": "ge-50856248",
@@ -560,7 +615,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.729341+00:00"
+    "date_extraction": "2026-12-16T13:35:45.581740+00:00"
   },
   {
     "id": "ge-50856238",
@@ -607,8 +662,8 @@
       "Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée",
       "Entretenir le dock ainsi que les installations",
       "Documenter le travail complété",
-      "Systèmes de gestion (sig ou bd): HTML.",
-      "Amazon Web Services (AWS)."
+      "Tâches: Développer l'architecture du site Web",
+      "Systèmes de gestion (sig ou bd): HTML"
     ],
     "latitude": null,
     "longitude": null,
@@ -620,7 +675,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.730889+00:00"
+    "date_extraction": "2026-12-16T13:35:45.583296+00:00"
   },
   {
     "id": "ge-50847384",
@@ -677,7 +732,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.732286+00:00"
+    "date_extraction": "2026-12-16T13:35:45.584734+00:00"
   },
   {
     "id": "ge-50813330",
@@ -737,113 +792,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.735067+00:00"
-  },
-  {
-    "id": "ge-50792398",
-    "source_id": "50792398",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50792398",
-    "titre": "programmeur/programmeuse",
-    "titre_employeur": null,
-    "code_cnp": "21230",
-    "cnp_title": "programmeur/programmeuse",
-    "domaine_ti": "tech_backend",
-    "entreprise": "Studio Blue Spirit Canada",
-    "lieu": "Montréal (QC)",
-    "ville": "Montréal",
-    "region_administrative": "Montréal",
-    "code_postal": "H2X 2T7",
-    "province": "QC",
-    "pays": "Canada",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "url_partenaire": null,
-    "date_publication": "2026-11-24",
-    "date_fin": "2026-12-15",
-    "type_poste": "Permanent Temps plein, 40 heures par semaine",
-    "modalite": "Hybride",
-    "niveau_etudes": "Certificat ou diplôme",
-    "experience_requise": "3 ans à moins de 5 ans",
-    "niveau_seniorite": "Intermédiaire",
-    "salaire": "70 720,00 $ à 74 880,00 $ par année (à négocier)",
-    "salaire_min": 70720.0,
-    "salaire_max": 74880.0,
-    "unite_salaire": "année",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "competences_cles": [],
-    "missions_cles": [
-      "Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?",
-      "Possédez-vous les certifications requises mentionnées dans l'offre d'emploi?",
-      "Avez-vous les compétences linguistiques requises, comme précisé dans l'offre d'emploi (français ou anglais)?",
-      "Avantages santé: Régime de soins dentaires",
-      "Régime de soins de santé",
-      "Prestations des soins de la vue"
-    ],
-    "latitude": null,
-    "longitude": null,
-    "score_pertinence_dec": 38,
-    "http_status": 200,
-    "content_hash": "80eb3d49809ae2b4",
-    "description": "Études: Certificat ou diplôme. Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?. Possédez-vous les certifications requises mentionnées dans l'offre d'emploi?. Avez-vous les compétences linguistiques requises, comme précisé dans l'offre d'emploi (français ou anglais)?. Expérience: 3 ans à moins de 5 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Régime de soins de santé. Prestations des soins de la vue. Avantages financiers: Selon la convention collective. Autres avantages: Transport en commun subventionné.",
-    "doublons": [],
-    "nouvelle": false,
-    "origine_cnp": "officiel",
-    "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.736434+00:00"
-  },
-  {
-    "id": "ge-50792058",
-    "source_id": "50792058",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50792058",
-    "titre": "administrateur/administratrice de système - réseau",
-    "titre_employeur": null,
-    "code_cnp": "22220",
-    "cnp_title": "administrateur/administratrice de système - réseau",
-    "domaine_ti": "tech_support",
-    "entreprise": "Guellala Inc.",
-    "lieu": "Saint-Hubert (QC)",
-    "ville": "Saint-Hubert",
-    "region_administrative": "Montérégie",
-    "code_postal": "J3Y 0V4",
-    "province": "QC",
-    "pays": "Canada",
-    "source": "guichet-emplois",
-    "source_partenaire": "Guichet-Emplois",
-    "url_partenaire": null,
-    "date_publication": "2026-11-24",
-    "date_fin": "2026-12-15",
-    "type_poste": "Permanent Temps plein, 35 heures par semaine",
-    "modalite": "Sur place",
-    "niveau_etudes": "Baccalauréat",
-    "experience_requise": "5 ans ou plus",
-    "niveau_seniorite": "Senior",
-    "salaire": "38,00 $ de l'heure",
-    "salaire_min": 38.0,
-    "salaire_max": 38.0,
-    "unite_salaire": "heure",
-    "est_stage": false,
-    "statut_stage": "not_indicated",
-    "competences_cles": [],
-    "missions_cles": [
-      "Coordonner l’accès et l’utilisation des réseaux informatiques",
-      "Installer des logiciels",
-      "Installer le matériel et les logiciels du serveur Web",
-      "Contrôler le rendement des systèmes et réseaux informatiques",
-      "Dépanner, entretenir et mettre à niveau le matériel et les logiciels du serveur Web",
-      "Mettre à l'essai et installer le matériel informatique, les logiciels de réseaux et les logiciels de systèmes d'exploitation"
-    ],
-    "latitude": null,
-    "longitude": null,
-    "score_pertinence_dec": 31,
-    "http_status": 200,
-    "content_hash": "fc584758b9dcd602",
-    "description": "Études: Baccalauréat. ou experience équivalente. Tâches: Coordonner l'accès et l'utilisation des réseaux informatiques. Installer des logiciels. Installer le matériel et les logiciels du serveur Web. Assurer l'entretien et gérer l'utilisation de réseaux locaux d'entreprise (RLE), de réseaux étendus (RE), de réseaux d'ordinateurs centraux et d'équipements de périphériques et de postes de travail informatisés et les mettre au point. Contrôler le rendement des systèmes et réseaux informatiques. Dépanner, entretenir et mettre à niveau le matériel et les logiciels du serveur Web. Mettre à l'essai et installer le matériel informatique, les logiciels de réseaux et les logiciels de systèmes d'exploitation. Offrir des services aux utilisateurs de réseaux en réponse aux problèmes éprouvés. Mettre en place des procédures de sécurité des données, des logiciels et du matériel. Effectuer les démarrages et mises hors service de routine et tenir les registres de contrôle. Effectuer les opérations de sauvegarde et de restauration de données. Mettre en place des réseaux locaux et des connexions à Internet. Implanter des logiciels de contrôle de trafic et de sécurité de réseaux et optimiser le rendement du serveur. Expérience: 5 ans ou plus. Options de conditions d'emploi: Jour.",
-    "doublons": [],
-    "nouvelle": false,
-    "origine_cnp": "officiel",
-    "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.737888+00:00"
+    "date_extraction": "2026-12-16T13:35:45.587538+00:00"
   },
   {
     "id": "ge-50792038",
@@ -865,7 +814,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-11-24",
-    "date_fin": "2026-12-17",
+    "date_fin": "2026-12-25",
     "type_poste": "Permanent Temps plein, 40 heures par semaine",
     "modalite": "Sur place",
     "niveau_etudes": "Baccalauréat",
@@ -896,7 +845,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.739362+00:00"
+    "date_extraction": "2026-12-16T13:35:45.588942+00:00"
   },
   {
     "id": "ge-50785543",
@@ -952,7 +901,119 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.740772+00:00"
+    "date_extraction": "2026-12-16T13:35:45.590340+00:00"
+  },
+  {
+    "id": "ge-50785214",
+    "source_id": "50785214",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50785214",
+    "titre": "consultant/consultante en informatique",
+    "titre_employeur": null,
+    "code_cnp": "21222",
+    "cnp_title": "consultant/consultante en informatique",
+    "domaine_ti": "tech_backend",
+    "entreprise": "Davidson Canada",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": "H2Y 2M4",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Guichet-Emplois",
+    "url_partenaire": null,
+    "date_publication": "2026-11-23",
+    "date_fin": "2026-12-28",
+    "type_poste": "Permanent Temps plein, 37,5 heures par semaine",
+    "modalite": "Hybride",
+    "niveau_etudes": "Certificat ou diplôme",
+    "experience_requise": "1 an à moins de 2 ans",
+    "niveau_seniorite": "Junior / DEC",
+    "salaire": "73 700,00 $ par année",
+    "salaire_min": 73700.0,
+    "salaire_max": 73700.0,
+    "unite_salaire": "année",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      ".NET",
+      "Angular"
+    ],
+    "missions_cles": [
+      "Se concerter avec les clients pour déterminer les besoins",
+      "Documenter les exigences techniques afin de s’assurer que les produits, les processus et les solutions répondent aux besoins des entreprises",
+      "Concevoir, développer et implanter des systèmes informatiques",
+      "Participer à l'élaboration de recommandations sur les stratégies, les politiques, la gestion et la livraison en matière de systèmes d'information",
+      "Concevoir et mettre en oeuvre les politiques et les procédures liées au cycle de vie des logiciels",
+      "Effectuer des évaluations du contrôle de la qualité, les produits logiciels et les systèmes d'information"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 61,
+    "http_status": 200,
+    "content_hash": "e2fe07c475f430b4",
+    "description": "Études: Certificat ou diplôme. ou experience équivalente. Milieu de travail: Fournisseur de services informatiques. Tâches: Se concerter avec les clients pour déterminer les besoins. Documenter les exigences techniques afin de s'assurer que les produits, les processus et les solutions répondent aux besoins des entreprises. Concevoir, développer et implanter des systèmes informatiques. Participer à l'élaboration de recommandations sur les stratégies, les politiques, la gestion et la livraison en matière de systèmes d'information. Concevoir et mettre en oeuvre les politiques et les procédures liées au cycle de vie des logiciels. Effectuer des évaluations du contrôle de la qualité, les produits logiciels et les systèmes d'information. Tests d'utilisabilité. Exécuter des essais sur les logiciels d'application et les systèmes d'information et de télécommunication et documenter leurs résultats. Assurer la mise à jour et la maintenance des logiciels. Systèmes de gestion (sig ou bd): Angular.js. .NET. Domaine d'expérience de travail: Prestation de services informatiques. Conditions de travail et capacités physiques: Capacité à travailler de façon indépendante. Travail sous pression. Délais serrés. Souci du détail. Travail en position assise. Qualités personnelles: Excellente communication orale. Excellente communication écrite. Esprit d'initiative. Sens de l'organisation. Esprit d'équipe. Questions de sélection: Êtes-vous disponible pour commencer à la date indiquée dans l'offre d'emploi?. Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 1 an à moins de 2 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Prestations d'invalidité. Régime de soins de santé. Autres avantages: Apprentissage/formation payés par l'employeur. Autres avantages. Transport en commun subventionné.",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": true,
+    "date_extraction": "2026-12-16T13:35:45.591770+00:00"
+  },
+  {
+    "id": "ge-50785202",
+    "source_id": "50785202",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50785202",
+    "titre": "développeur Web/développeuse Web",
+    "titre_employeur": null,
+    "code_cnp": "21234",
+    "cnp_title": "développeur Web/développeuse Web",
+    "domaine_ti": "tech_frontend",
+    "entreprise": "Davidson Canada",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": "H2Y 2M4",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Guichet-Emplois",
+    "url_partenaire": null,
+    "date_publication": "2026-11-23",
+    "date_fin": "2026-12-28",
+    "type_poste": "Permanent Temps plein, 35 heures par semaine",
+    "modalite": "Hybride",
+    "niveau_etudes": "Certificat ou diplôme",
+    "experience_requise": "1 an à moins de 2 ans",
+    "niveau_seniorite": "Junior / DEC",
+    "salaire": "65 520,00 $ par année",
+    "salaire_min": 65520.0,
+    "salaire_max": 65520.0,
+    "unite_salaire": "année",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      ".NET",
+      "Angular"
+    ],
+    "missions_cles": [
+      "Déterminer et documenter avec les clients les exigences du site Web",
+      "Développer l’architecture du site Web",
+      "Rédiger, modifier et tester le code relatif au site Web",
+      "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels",
+      "Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée",
+      "Communiquer les problèmes techniques, les processus et les solutions"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 61,
+    "http_status": 200,
+    "content_hash": "a456770004641162",
+    "description": "Études: Certificat ou diplôme. ou experience équivalente. Milieu de travail: Fournisseur de services informatiques. Tâches: Déterminer et documenter avec les clients les exigences du site Web. Développer l'architecture du site Web. Rédiger, modifier et tester le code relatif au site Web. Écrire, modifier, intégrer et mettre à l'essai le code des logiciels. Assurer la mise à jour des programmes informatiques existants en effectuant les modifications de manière spécifiée. Communiquer les problèmes techniques, les processus et les solutions. Prêter assistance dans le développement des spécifications logiques et techniques. Gérer des incidents. Systèmes de gestion (sig ou bd): .NET. Angular.js. Questions de sélection: Êtes-vous disponible pour commencer à la date indiquée dans l'offre d'emploi?. Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 1 an à moins de 2 ans. Options de conditions d'emploi: Jour. Renseignements à propos du lieu de travail: Hybride. Avantages santé: Régime de soins dentaires. Prestations d'invalidité. Régime de soins de santé. Autres avantages: Apprentissage/formation payés par l'employeur. Autres avantages. Transport en commun subventionné.",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": true,
+    "date_extraction": "2026-12-16T13:35:45.593199+00:00"
   },
   {
     "id": "ge-50770807",
@@ -974,7 +1035,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-11-20",
-    "date_fin": "2026-12-25",
+    "date_fin": "2026-12-28",
     "type_poste": "Permanent Temps plein, 35 à 40 heures par semaine",
     "modalite": "Hybride",
     "niveau_etudes": null,
@@ -1007,7 +1068,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.745286+00:00"
+    "date_extraction": "2026-12-16T13:35:45.594626+00:00"
   },
   {
     "id": "ge-50770594",
@@ -1047,11 +1108,11 @@
     ],
     "missions_cles": [
       "Travailler en quasi-autonomie",
-      "Domaine d'expérience de travail: Mise en œuvre de projets.",
-      "Prestation de services informatiques.",
-      "Domaine de spécialisation: Scrum .",
-      "Analyse en méthodes des affaires.",
-      "Sûreté et sécurité: Vérification de casier judiciaire."
+      "Tâches: Travailler en quasi-autonomie",
+      "Domaine d'expérience de travail: Mise en œuvre de projets",
+      "Prestation de services informatiques",
+      "Domaine de spécialisation: Scrum",
+      "Analyse en méthodes des affaires"
     ],
     "latitude": null,
     "longitude": null,
@@ -1063,7 +1124,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.746771+00:00"
+    "date_extraction": "2026-12-16T13:35:45.596198+00:00"
   },
   {
     "id": "ge-50762868",
@@ -1123,7 +1184,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.748275+00:00"
+    "date_extraction": "2026-12-16T13:35:45.597683+00:00"
   },
   {
     "id": "ge-50762867",
@@ -1176,7 +1237,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.749755+00:00"
+    "date_extraction": "2026-12-16T13:35:45.599123+00:00"
   },
   {
     "id": "ge-50753425",
@@ -1232,7 +1293,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:01.751189+00:00"
+    "date_extraction": "2026-12-16T13:35:45.600568+00:00"
   },
   {
     "id": "ge-50753134",
@@ -1285,7 +1346,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.855826+00:00"
+    "date_extraction": "2026-12-16T13:35:45.602140+00:00"
   },
   {
     "id": "ge-50746381",
@@ -1328,9 +1389,9 @@
       "Écrire, modifier, intégrer et mettre à l'essai le code des logiciels",
       "Communiquer les problèmes techniques, les processus et les solutions",
       "Notation Objet issue de JavaScript (JSON)",
-      "Systèmes de gestion (sig ou bd): Spring Framework.",
-      "Domaine de spécialisation: Systèmes d'information.",
-      "Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?."
+      "Programmation informatique/programmeur (général)",
+      "Programmation informatique (autres)",
+      "ou experience équivalente"
     ],
     "latitude": null,
     "longitude": null,
@@ -1342,7 +1403,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.857314+00:00"
+    "date_extraction": "2026-12-16T13:35:51.440653+00:00"
   },
   {
     "id": "ge-50746367",
@@ -1395,7 +1456,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.858817+00:00"
+    "date_extraction": "2026-12-16T13:35:51.442167+00:00"
   },
   {
     "id": "ge-50741888",
@@ -1448,7 +1509,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.860351+00:00"
+    "date_extraction": "2026-12-16T13:35:51.443654+00:00"
   },
   {
     "id": "ge-50738681",
@@ -1484,8 +1545,8 @@
     "statut_stage": "not_indicated",
     "competences_cles": [],
     "missions_cles": [
-      "Coordonner les projets informatiques, y compris la conception et le déploiement de nouveaux systèmes et services informatiques.",
-      "Évaluer des logiciels d'application et résoudre des problèmes.",
+      "Coordonner les projets informatiques, y compris la conception et le déploiement de nouveaux systèmes et services informatiques",
+      "Évaluer des logiciels d’application et résoudre des problèmes",
       "ou experience équivalente",
       "Tâches: Coordonner les projets informatiques, y compris la conception et le déploiement de nouveaux systèmes et services informatiques"
     ],
@@ -1499,7 +1560,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.861798+00:00"
+    "date_extraction": "2026-12-16T13:35:51.445055+00:00"
   },
   {
     "id": "ge-50721736",
@@ -1552,7 +1613,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.863184+00:00"
+    "date_extraction": "2026-12-16T13:35:51.446416+00:00"
   },
   {
     "id": "ge-50703571",
@@ -1607,7 +1668,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.864591+00:00"
+    "date_extraction": "2026-12-16T13:35:51.447756+00:00"
   },
   {
     "id": "ge-50650911",
@@ -1668,7 +1729,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.867626+00:00"
+    "date_extraction": "2026-12-16T13:35:51.449152+00:00"
   },
   {
     "id": "ge-50635072",
@@ -1732,7 +1793,60 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.869234+00:00"
+    "date_extraction": "2026-12-16T13:35:51.450682+00:00"
+  },
+  {
+    "id": "ge-50621260",
+    "source_id": "50621260",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50621260",
+    "titre": "concepteur Web/conceptrice Web",
+    "titre_employeur": null,
+    "code_cnp": "21233",
+    "cnp_title": "concepteur Web/conceptrice Web",
+    "domaine_ti": "tech_frontend",
+    "entreprise": "supramega",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": "H2W 2M7",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Guichet-Emplois",
+    "url_partenaire": null,
+    "date_publication": "2026-10-31",
+    "date_fin": "2026-12-28",
+    "type_poste": "Permanent Temps plein, 35 heures par semaine",
+    "modalite": "Sur place",
+    "niveau_etudes": "Certificat ou diplôme d'un collège, d'un cégep ou d'un autre établissement d'enseignement non universitaire d'un programme d'une durée de 3 mois à moins de 1 an",
+    "experience_requise": "3 ans à moins de 5 ans",
+    "niveau_seniorite": "Intermédiaire",
+    "salaire": "50 000,00 $ à 65 000,00 $ par année (à négocier)",
+    "salaire_min": 50000.0,
+    "salaire_max": 65000.0,
+    "unite_salaire": "année",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [],
+    "missions_cles": [
+      "ou experience équivalente",
+      "Conditions de travail et capacités physiques: Capacité à travailler de façon indépendante",
+      "Qualités personnelles: Sens des responsabilités",
+      "Sens de l'organisation",
+      "Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?",
+      "Avantages santé: Régime de soins de santé"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 53,
+    "http_status": 200,
+    "content_hash": "765fd75fddaf2592",
+    "description": "Études: Certificat ou diplôme d'un collège, d'un cégep ou d'un autre établissement d'enseignement non universitaire d'un programme d'une durée de 3 mois à moins de 1 an. ou experience équivalente. Conditions de travail et capacités physiques: Capacité à travailler de façon indépendante. Souci du détail. Qualités personnelles: Sens des responsabilités. Jugement. Sens de l'organisation. Esprit d'équipe. Flexibilité. Esprit novateur. Proactif. Questions de sélection: Avez-vous de l'expérience de travail dans ce domaine?. Expérience: 3 ans à moins de 5 ans. Options de conditions d'emploi: Jour. Avantages santé: Régime de soins de santé. Protection pour services paramédicaux.",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": true,
+    "date_extraction": "2026-12-16T13:35:51.452077+00:00"
   },
   {
     "id": "ge-50617230",
@@ -1754,7 +1868,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-10-30",
-    "date_fin": "2026-12-16",
+    "date_fin": "2026-12-29",
     "type_poste": "Permanent Temps plein, 35 heures par semaine",
     "modalite": "Sur place",
     "niveau_etudes": "Certificat ou diplôme",
@@ -1785,7 +1899,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.872068+00:00"
+    "date_extraction": "2026-12-16T13:35:51.453449+00:00"
   },
   {
     "id": "ge-50615937",
@@ -1842,7 +1956,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.873546+00:00"
+    "date_extraction": "2026-12-16T13:35:51.454886+00:00"
   },
   {
     "id": "ge-50615310",
@@ -1887,7 +2001,7 @@
       "Concevoir et mettre en oeuvre les politiques et les procédures liées au cycle de vie des logiciels",
       "Effectuer des évaluations du contrôle de la qualité, les produits logiciels et les systèmes d'information",
       "Exécuter des essais sur les logiciels d'application et les systèmes d'information et de télécommunication et documenter leurs résultats",
-      "Systèmes de gestion (sig ou bd): Linux."
+      "Technologie des ordinateurs/systèmes informatiques"
     ],
     "latitude": null,
     "longitude": null,
@@ -1899,7 +2013,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.875142+00:00"
+    "date_extraction": "2026-12-16T13:35:51.456298+00:00"
   },
   {
     "id": "ge-50608619",
@@ -1977,7 +2091,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.876645+00:00"
+    "date_extraction": "2026-12-16T13:35:51.457891+00:00"
   },
   {
     "id": "ge-50592090",
@@ -2034,7 +2148,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.877968+00:00"
+    "date_extraction": "2026-12-16T13:35:51.459198+00:00"
   },
   {
     "id": "ge-50589414",
@@ -2087,7 +2201,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.879423+00:00"
+    "date_extraction": "2026-12-16T13:35:51.460640+00:00"
   },
   {
     "id": "ge-50585958",
@@ -2149,7 +2263,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.880828+00:00"
+    "date_extraction": "2026-12-16T13:35:51.462028+00:00"
   },
   {
     "id": "ge-50584728",
@@ -2202,7 +2316,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.882217+00:00"
+    "date_extraction": "2026-12-16T13:35:51.463555+00:00"
   },
   {
     "id": "ge-50521476",
@@ -2267,7 +2381,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.883627+00:00"
+    "date_extraction": "2026-12-16T13:35:51.464943+00:00"
   },
   {
     "id": "ge-50479043",
@@ -2289,7 +2403,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-10-12",
-    "date_fin": "2026-12-15",
+    "date_fin": "2026-12-28",
     "type_poste": "Permanent Temps plein, 30 heures par semaine",
     "modalite": "Sur place",
     "niveau_etudes": "Certificat ou diplôme",
@@ -2313,7 +2427,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.885110+00:00"
+    "date_extraction": "2026-12-16T13:35:51.466449+00:00"
   },
   {
     "id": "ge-50459336",
@@ -2372,7 +2486,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.886548+00:00"
+    "date_extraction": "2026-12-16T13:35:51.467859+00:00"
   },
   {
     "id": "ge-50453130",
@@ -2425,7 +2539,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.888009+00:00"
+    "date_extraction": "2026-12-16T13:35:51.469300+00:00"
   },
   {
     "id": "ge-50445577",
@@ -2447,7 +2561,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-10-07",
-    "date_fin": "2026-12-15",
+    "date_fin": "2026-12-28",
     "type_poste": "Permanent Temps plein, 37 heures par semaine",
     "modalite": "Sur la route",
     "niveau_etudes": "Certificat ou diplôme d'un collège, d'un cégep ou d'un autre établissement d'enseignement non universitaire d'un programme d'une durée de 1 an à 2 ans",
@@ -2477,7 +2591,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.889435+00:00"
+    "date_extraction": "2026-12-16T13:35:51.470708+00:00"
   },
   {
     "id": "ge-50437419",
@@ -2499,7 +2613,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-10-06",
-    "date_fin": "2026-12-15",
+    "date_fin": "2026-12-28",
     "type_poste": "Permanent Temps plein, 37 heures par semaine",
     "modalite": "Hybride",
     "niveau_etudes": "Certificat ou diplôme d'un collège, d'un cégep ou d'un autre établissement d'enseignement non universitaire d'un programme d'une durée de 1 an à 2 ans",
@@ -2527,7 +2641,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:07.890865+00:00"
+    "date_extraction": "2026-12-16T13:35:51.472099+00:00"
   },
   {
     "id": "ge-50404729",
@@ -2580,7 +2694,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.408204+00:00"
+    "date_extraction": "2026-12-16T13:35:51.474871+00:00"
   },
   {
     "id": "ge-50401790",
@@ -2602,7 +2716,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-10-01",
-    "date_fin": "2026-12-21",
+    "date_fin": "2026-12-28",
     "type_poste": "Durée fixe ou contrat Temps plein, 40 heures par semaine",
     "modalite": "Hybride",
     "niveau_etudes": "Autre certificat ou diplôme d'une école de métiers",
@@ -2637,7 +2751,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.409759+00:00"
+    "date_extraction": "2026-12-16T13:35:57.169291+00:00"
   },
   {
     "id": "ge-50401772",
@@ -2700,7 +2814,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.411210+00:00"
+    "date_extraction": "2026-12-16T13:35:57.170774+00:00"
   },
   {
     "id": "ge-50358156",
@@ -2758,7 +2872,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.412663+00:00"
+    "date_extraction": "2026-12-16T13:35:57.172234+00:00"
   },
   {
     "id": "ge-50348283",
@@ -2815,7 +2929,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.414254+00:00"
+    "date_extraction": "2026-12-16T13:35:57.173839+00:00"
   },
   {
     "id": "ge-50315520",
@@ -2873,7 +2987,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.415918+00:00"
+    "date_extraction": "2026-12-16T13:35:57.175342+00:00"
   },
   {
     "id": "ge-50268323",
@@ -2895,7 +3009,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-09-11",
-    "date_fin": "2026-12-17",
+    "date_fin": "2026-12-29",
     "type_poste": "Permanent Temps plein, 37,5 heures par semaine",
     "modalite": "Sur place",
     "niveau_etudes": "Baccalauréat",
@@ -2926,7 +3040,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.417340+00:00"
+    "date_extraction": "2026-12-16T13:35:57.176740+00:00"
   },
   {
     "id": "ge-50266451",
@@ -2948,7 +3062,7 @@
     "source_partenaire": "Guichet-Emplois",
     "url_partenaire": null,
     "date_publication": "2026-09-11",
-    "date_fin": "2026-12-18",
+    "date_fin": "2026-12-28",
     "type_poste": "Permanent Temps plein, 40 heures par semaine",
     "modalite": "Sur place",
     "niveau_etudes": "Baccalauréat",
@@ -2983,7 +3097,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.418701+00:00"
+    "date_extraction": "2026-12-16T13:35:57.178091+00:00"
   },
   {
     "id": "ge-50144483",
@@ -3043,7 +3157,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.420147+00:00"
+    "date_extraction": "2026-12-16T13:35:57.179541+00:00"
   },
   {
     "id": "ge-50100635",
@@ -3092,18 +3206,18 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:13.421605+00:00"
+    "date_extraction": "2026-12-16T13:35:57.181024+00:00"
   },
   {
-    "id": "ge-50917786",
-    "source_id": "50917786",
-    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50917786",
-    "titre": "développeur/développeuse de logiciels",
-    "titre_employeur": "Senior Fullstack Java Developer",
-    "code_cnp": "21232",
-    "cnp_title": "développeur/développeuse de logiciels",
-    "domaine_ti": "tech_backend",
-    "entreprise": "Tech Talent International",
+    "id": "ge-50929425",
+    "source_id": "50929425",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50929425",
+    "titre": "analyste en technologie de l'information",
+    "titre_employeur": "Desktop Support Specialist",
+    "code_cnp": "21222",
+    "cnp_title": "analyste en technologie de l'information",
+    "domaine_ti": "tech_support",
+    "entreprise": "Parent Organization",
     "lieu": "Montréal (QC)",
     "ville": "Montréal",
     "region_administrative": "Montréal",
@@ -3112,37 +3226,87 @@
     "pays": "Canada",
     "source": "guichet-emplois",
     "source_partenaire": "Talent.com",
-    "url_partenaire": "https://ca.talent.com/redirect?id=631220972785303632&puid=edaaadddbdafaddefddeaddgedd7add9eddeadd9ada8addbfdadaddg6dddgd9abd9d3dee3ee33deg3ee23deg3deg3deg3deg3deg3deg3ee33ced3cef3cec3ee33def3de93de73de93def3deb3dee3deb3dec3deg3ee33ee3&pos=1&xml_batch_generation_id=86461a71-dcb3-4d3b-80d5-d36f9f658f93&falcon=1&pid=a145cbbc22c0&bpid=a1c910ef7864972feb058438143810cd",
-    "date_publication": "2026-12-13",
-    "date_fin": "2026-12-20",
+    "url_partenaire": "https://ca.talent.com/redirect?id=650556218411324433&puid=edaaaddbbdagaddbfddbaddaeddeaddfedd8addcadafaddffdadadde6ddcgd9cbd9d3ded3ee33deg3ee23deg3deg3deg3deg3deg3deg3ee33ced3cef3cec3ee33def3de93de73de93ded3dee3deb3deb3deg3ded3ee33ee3&pos=0&xml_batch_generation_id=8b5b429f-3aac-482f-945b-dbcc173a23f6&falcon=1&pid=012a75c92dae&bpid=7eb73637325414bbe77a6da2c1e3e24b",
+    "date_publication": "2026-12-15",
+    "date_fin": "2026-12-22",
     "type_poste": "Temps plein",
     "modalite": "Sur place",
     "niveau_etudes": null,
     "experience_requise": null,
-    "niveau_seniorite": "Senior",
-    "salaire": "90,00 $ à 105,00 $ de l'heure",
-    "salaire_min": 90.0,
-    "salaire_max": 105.0,
+    "niveau_seniorite": "Junior / DEC",
+    "salaire": "20,00 $ à 22,00 $ de l'heure",
+    "salaire_min": 20.0,
+    "salaire_max": 22.0,
     "unite_salaire": "heure",
     "est_stage": false,
     "statut_stage": "not_indicated",
     "competences_cles": [
-      "Java"
+      "Soutien TI / Helpdesk"
     ],
     "missions_cles": [
-      "Intitulé employeur : Senior Fullstack Java Developer"
+      "Intitulé employeur : Desktop Support Specialist"
     ],
     "latitude": null,
     "longitude": null,
-    "score_pertinence_dec": 46,
+    "score_pertinence_dec": 66,
     "http_status": 200,
-    "content_hash": "53b960c23a130822",
-    "description": "Intitulé employeur : Senior Fullstack Java Developer. Caractéristiques de l'offre (Talent.com) : Emplacement | Montréal | , | QC | Lieu de travail | Sur place | Salaire | 90,00 | $ | à | 105,00 | $ | HOUR | de l’heure | Conditions d’emploi | Temps plein | Commence dès que possible | postes vacants | 1 poste vacant | Source | Talent.com | #631220972785303632",
+    "content_hash": "c399ba48ed37d407",
+    "description": "Intitulé employeur : Desktop Support Specialist. Caractéristiques de l'offre (Talent.com) : Emplacement | Montréal | , | QC | Lieu de travail | Sur place | Salaire | 20,00 | $ | à | 22,00 | $ | HOUR | de l’heure | Conditions d’emploi | Temps plein | Commence dès que possible | postes vacants | 1 poste vacant | Source | Talent.com | #650556218411324433",
     "doublons": [],
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": false,
-    "date_extraction": "2026-12-14T16:02:27.997950+00:00"
+    "date_extraction": "2026-12-16T13:36:11.610319+00:00"
+  },
+  {
+    "id": "ge-50928221",
+    "source_id": "50928221",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50928221",
+    "titre": "développeur Web/développeuse Web",
+    "titre_employeur": "Développeur Web junior ? Laravel Vue.js",
+    "code_cnp": "21234",
+    "cnp_title": "développeur Web/développeuse Web",
+    "domaine_ti": "tech_frontend",
+    "entreprise": "Solutions mesonet",
+    "lieu": "Québec (QC)",
+    "ville": "Québec",
+    "region_administrative": "Capitale-Nationale",
+    "code_postal": "G1K 3G6",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Québec emploi",
+    "url_partenaire": "https://quebecemploi.gouv.qc.ca/439af8d4-0f15-48ca-9481-0c58cc76bb58-developpeureuse-web-junior--laravel--vuejs-quebec/visualisation-de-l-offre",
+    "date_publication": "2026-12-15",
+    "date_fin": "2027-01-03",
+    "type_poste": "Temps plein, 35",
+    "modalite": "Sur place",
+    "niveau_etudes": null,
+    "experience_requise": null,
+    "niveau_seniorite": "Junior / DEC",
+    "salaire": "24,50 $ par année",
+    "salaire_min": 24.5,
+    "salaire_max": 24.5,
+    "unite_salaire": "année",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      "Vue.js"
+    ],
+    "missions_cles": [
+      "Intitulé employeur : Développeur Web junior ? Laravel Vue.js"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 69,
+    "http_status": 200,
+    "content_hash": "091e35fa1d4a83e2",
+    "description": "Intitulé employeur : Développeur Web junior ? Laravel Vue.js. Caractéristiques de l'offre (Québec emploi) : Emplacement | Québec | , | QC | G1K 3G6 | Lieu de travail | Sur place | Salaire | 24,5 | $ | YEAR | par année | / | 35 | Conditions d’emploi | Temps plein | Débute dès le 2027-02-01 | postes vacants | 1 poste vacant | Source | Québec emploi | #439af8d4-0f15-48ca-9481-0c58cc",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": false,
+    "date_extraction": "2026-12-16T13:36:11.611817+00:00"
   },
   {
     "id": "ge-50918109",
@@ -3203,7 +3367,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:28.000756+00:00"
+    "date_extraction": "2026-12-16T13:36:11.619006+00:00"
   },
   {
     "id": "ge-50918152",
@@ -3266,7 +3430,120 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:28.002129+00:00"
+    "date_extraction": "2026-12-16T13:36:11.620591+00:00"
+  },
+  {
+    "id": "ge-50917786",
+    "source_id": "50917786",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50917786",
+    "titre": "développeur/développeuse de logiciels",
+    "titre_employeur": "Senior Fullstack Java Developer",
+    "code_cnp": "21232",
+    "cnp_title": "développeur/développeuse de logiciels",
+    "domaine_ti": "tech_backend",
+    "entreprise": "Tech Talent International",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": null,
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Talent.com",
+    "url_partenaire": "https://ca.talent.com/redirect?id=631220972785303632&puid=edaaadddbdafaddefddeaddgedd7add9eddeadd9ada8addbfdadaddg6dddgd9abd9d3dee3ee33deg3ee23deg3deg3deg3deg3deg3deg3ee33ced3cef3cec3ee33def3de93de73de93def3deb3dee3deb3dec3deg3ee33ee3&pos=1&xml_batch_generation_id=86461a71-dcb3-4d3b-80d5-d36f9f658f93&falcon=1&pid=a145cbbc22c0&bpid=a1c910ef7864972feb058438143810cd",
+    "date_publication": "2026-12-13",
+    "date_fin": "2026-12-20",
+    "type_poste": "Temps plein",
+    "modalite": "Sur place",
+    "niveau_etudes": null,
+    "experience_requise": null,
+    "niveau_seniorite": "Senior",
+    "salaire": "90,00 $ à 105,00 $ de l'heure",
+    "salaire_min": 90.0,
+    "salaire_max": 105.0,
+    "unite_salaire": "heure",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      "Java"
+    ],
+    "missions_cles": [
+      "Intitulé employeur : Senior Fullstack Java Developer"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 46,
+    "http_status": 200,
+    "content_hash": "53b960c23a130822",
+    "description": "Intitulé employeur : Senior Fullstack Java Developer. Caractéristiques de l'offre (Talent.com) : Emplacement | Montréal | , | QC | Lieu de travail | Sur place | Salaire | 90,00 | $ | à | 105,00 | $ | HOUR | de l’heure | Conditions d’emploi | Temps plein | Commence dès que possible | postes vacants | 1 poste vacant | Source | Talent.com | #631220972785303632",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": false,
+    "date_extraction": "2026-12-16T13:36:11.622017+00:00"
+  },
+  {
+    "id": "ge-50914895",
+    "source_id": "50914895",
+    "url": "https://www.guichetemplois.gc.ca/rechercheemplois/offredemploi/50914895",
+    "titre": "technicien/technicienne de soutien technique",
+    "titre_employeur": "Chef.fe d'équipe TI",
+    "code_cnp": "22221",
+    "cnp_title": "technicien/technicienne de soutien technique",
+    "domaine_ti": "tech_support",
+    "entreprise": "La Maison du Père",
+    "lieu": "Montréal (QC)",
+    "ville": "Montréal",
+    "region_administrative": "Montréal",
+    "code_postal": "H2L 2L3",
+    "province": "QC",
+    "pays": "Canada",
+    "source": "guichet-emplois",
+    "source_partenaire": "Jobboom",
+    "url_partenaire": "https://www.jobboom.com/fr/offre-emploi/cheffe-dequipe-ti_la-maison-du-pere_p3719126",
+    "date_publication": "2026-12-12",
+    "date_fin": "2027-01-10",
+    "type_poste": "Permanent Temps plein",
+    "modalite": "Sur place",
+    "niveau_etudes": null,
+    "experience_requise": null,
+    "niveau_seniorite": "Senior",
+    "salaire": "30,90 $ de l'heure",
+    "salaire_min": 30.9,
+    "salaire_max": 30.9,
+    "unite_salaire": "heure",
+    "est_stage": false,
+    "statut_stage": "not_indicated",
+    "competences_cles": [
+      "Agile / Scrum",
+      "Azure",
+      "Cybersécurité (SIEM / SOC)",
+      "IA / Machine Learning",
+      "Microsoft 365 / SharePoint",
+      "Réseaux (TCP/IP, VLAN, VPN)",
+      "ServiceNow / Jira / ITIL",
+      "Soutien TI / Helpdesk",
+      "Windows Server"
+    ],
+    "missions_cles": [
+      "Technologies et médias numériques",
+      "La Maison du Père accompagne chaque année plus de 1 700 personnes en situation d'itinérance ou à risque de l'être à Montréal : hébergement d'urgence, prévention, logement de transition, santé et réinsertion sociale",
+      "Nos 200+ employés comptent sur une infrastructure fiable et sécurisée pour faire leur travail auprès des personnes les plus vulnérables",
+      "Notre Direction des systèmes d'information est jeune, agile et en pleine structuration",
+      "Nous cherchons une personne capable de devenir le pilier technique de l'équipe",
+      "Tu seras le bras droit du coordonnateur TI, qui te confiera des dossiers de bout en bout, et le supérieur immédiat du technicien sur place"
+    ],
+    "latitude": null,
+    "longitude": null,
+    "score_pertinence_dec": 62,
+    "http_status": 200,
+    "content_hash": "e18173b6ddd36ce9",
+    "description": "Technologies et médias numériques - - La Maison du Père accompagne chaque année plus de 1 700 personnes en situation d'itinérance ou à risque de l'être à Montréal : hébergement d'urgence, prévention, logement de transition, santé et réinsertion sociale. Nos 200+ employés comptent sur une infrastructure fiable et sécurisée pour faire leur travail auprès des personnes les plus vulnérables. Notre Direction des systèmes d'information est jeune, agile et en pleine structuration. Nous cherchons une personne capable de devenir le pilier technique de l'équipe. Tu seras le bras droit du coordonnateur TI, qui te confiera des dossiers de bout en bout, et le supérieur immédiat du technicien sur place. Point d'escalade de l'équipe, tu résous les causes profondes, tu fais évoluer notre environnement Microsoft 365, réseau et sécurité, et tu contribues concrètement à notre transformation numérique et à l'adoption de l'intelligence artificielle.RÉSUMÉ DES TÂCHESEncadrement et coordination- Prendre en charge les dossiers délégués par le coordonnateur TI et les mener à terme de façon autonome.- Superviser le technicien sur place : répartition des billets, priorisation, suivi, développement des compétences.- Prendre la relève du technicien lors des pics de charge, des absences et sur les demandes complexes.- Assurer la continuité du service TI.Soutien et escalade- Agir comme point d'escalade (niveau 3) et soutenir les utilisateurs aux niveaux 1 et 2 au besoin.- Diagnostiquer les problèmes de postes, logiciels, périphériques et réseau, et en trouver la cause racine.- Suivre les demandes dans notre outil de billetterie jusqu'à leur résolution.- Former et accompagner les employés, et coacher les autres membres de l'équipe TI.Microsoft 365 et postes de travail- Administrer les comptes, groupes, licences et accès dans Entra ID.- Gérer les postes Windows et appareils mobiles avec Intune (déploiement, conformité, correctifs).- Administrer Exchange Online, Teams et SharePoint.Réseau et infrastructure- Diagnostiquer les enjeux LAN, VLAN, Wi-Fi, DNS, DHCP et connectivité Internet.- Configurer et maintenir pare-feu, commutateurs et points d'accès sans fil.Cybersécurité- Agir comme répondant interne de notre SOC géré 24/7 : trier les alertes, exécuter les escalades et boucler les incidents selon notre plan de réponse aux incidents.- Contribuer à la gestion des identités, des accès et des privilèges.- Suivre les vulnérabilités et appliquer les bonnes pratiques de durcissement.- Piloter nos campagnes de sensibilisation et de simulation d'hameçonnage.Documentation et amélioration continue- Tenir à jour l'inventaire des actifs, licences et équipements TI sur GLPI.- Documenter configurations et procédures, et alimenter la base de connaissances et l'intranet.- Contribuer aux standards TI et aux projets de la direction.Transformation numérique et intelligence artificielle- Tester, évaluer et implanter les outils IA retenus (Copilot, agents, automatisations), incluant leur sécurité et leur conformité à la Loi 25.- Automatiser des processus TI et métier avec Power Automate et Power Apps.- Expliquer et former les employés, y compris non techniques, sur les nouveaux outils et accompagner leur adoption.- Contribuer à la gouvernance des données (Microsoft Purview : classification, étiquetage, DLP) qui rend l'IA sécuritaire.- Faire une veille active en sécurité et en IA et la partager à l'équipe. Notre environnement technologiqueUn service TI qui innove, dans un OBNL. Trois preuves plutôt qu'un slogan :- SIPI, notre Système intégré de prévention de l'itinérance, a été conçu et développé à l'interne. Les intervenants y gèrent leurs dossiers chaque jour, et c'est nous qui l'opérons, le sécurisons et le faisons évoluer.- Domotique en résidence : un projet à venir d'intégration de domotique et de télésurveillance dans nos résidences pour aînés...",
+    "doublons": [],
+    "nouvelle": false,
+    "origine_cnp": "officiel",
+    "description_complete": true,
+    "date_extraction": "2026-12-16T13:36:11.624957+00:00"
   },
   {
     "id": "ge-50900599",
@@ -3322,7 +3599,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": true,
-    "date_extraction": "2026-12-14T16:02:28.005060+00:00"
+    "date_extraction": "2026-12-16T13:36:11.627955+00:00"
   },
   {
     "id": "ge-50900603",
@@ -3370,7 +3647,7 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": false,
-    "date_extraction": "2026-12-14T16:02:28.006416+00:00"
+    "date_extraction": "2026-12-16T13:36:11.629351+00:00"
   },
   {
     "id": "ge-50892444",
@@ -3390,9 +3667,9 @@
     "pays": "Canada",
     "source": "guichet-emplois",
     "source_partenaire": "Talent.com",
-    "url_partenaire": "https://ca.talent.com/redirect?id=649762688591009467&puid=edaaaddcbda7add9fddaaddeeddaadd8edd8addbada7addffdagaddg6dd7gd9cbd9a3de93ee33deg3ee23deg3deg3deg3deg3deg3deg3ee33ced3cef3cec3ee33def3de93de73de93dee3ded3de73dec3de93dec3ee33ee3&pos=0&xml_batch_generation_id=25ce54a7-b61d-4455-bae0-5127a0e6cf60&falcon=1&pid=012a75c92dae&bpid=2560c35a32a2399360b3667df692349c",
+    "url_partenaire": "https://ca.talent.com/redirect?id=649762688591009467&puid=edaaaddcbda7add9fddaaddeeddaadd8edd8addbada7addffdagaddg6dd7gd9cbd9a3de93ee33deg3ee23deg3deg3deg3deg3deg3deg3ee33ced3cef3cec3ee33def3de93de73de93ded3dee3deb3dec3deg3ded3ee33ee3&pos=0&xml_batch_generation_id=9af05f2c-b5b3-44c7-9543-835162f3e156&falcon=1&pid=012a75c92dae&bpid=e671178cce8b9ff40cc6ba0fd5796747",
     "date_publication": "2026-12-09",
-    "date_fin": "2026-12-21",
+    "date_fin": "2026-12-22",
     "type_poste": "Temps plein",
     "modalite": "Sur place",
     "niveau_etudes": null,
@@ -3418,6 +3695,6 @@
     "nouvelle": false,
     "origine_cnp": "officiel",
     "description_complete": false,
-    "date_extraction": "2026-12-14T16:02:28.013661+00:00"
+    "date_extraction": "2026-12-16T13:36:11.637107+00:00"
   }
 ]

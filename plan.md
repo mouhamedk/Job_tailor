@@ -8,15 +8,15 @@
 
 Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 plateformes en vérifiant systématiquement `robots.txt` et les délais d'attente (`5.0 s` sur Guichet-Emplois, `2.0 s` sur les autres sources, cache disque 24 h) :
 
-| # | Source | Mode d'accès | Offres TI 2026 retenues (15 déc. 2026) |
+| # | Source | Mode d'accès | Offres TI 2026 retenues (16 déc. 2026) |
 | :-: | --- | --- | :-: |
-| **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **61** |
-| **2** | **Jobboom Québec** | Pages catégorie TI `_i10lfr` + JSON-LD `JobPosting` | **69** |
-| **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **72** |
+| **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **66** |
+| **2** | **Jobboom Québec** | Pages catégorie TI `_i10lfr` + JSON-LD `JobPosting` | **71** |
+| **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **71** |
 | **4** | **Jobillico Québec** | Multi-requêtes TI QC + JSON-LD `JobPosting` | **36** |
 | **5** | **Remotive** | API REST JSON (≤ 2 requêtes / passe + cache 24 h) | **4** |
 
-- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **242 offres TI 2026 uniques** (**239/242 descriptions complètes**, **210/242 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
+- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **248 offres TI 2026 uniques** (**243/248 descriptions complètes**, **210/248 avec technos détectées**, **0 compétence inventée**, **0 offre expirée au 2026-12-16**, **8 fusions inter-sources**).
 
 ---
 
