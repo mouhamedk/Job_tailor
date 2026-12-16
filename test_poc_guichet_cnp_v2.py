@@ -2099,6 +2099,285 @@ class TestPocGuichetCnpV2(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_experience_written_numbers_teaching_exclusion_and_mission_noise(self) -> None:
+        from enrichissement import (
+            classify_cnp_2021,
+            extract_experience_and_seniority,
+            extract_key_missions,
+            is_ti_coherent_title,
+            parse_min_experience_years,
+        )
+
+        # 1. Nombres d'années écrits en lettres en français et niveaux Technicien N2 / N3
+        exp5, sen5 = extract_experience_and_seniority(
+            "Technicien en informatique",
+            "Exigences : Minimum de cinq (5) années d'expérience pertinente en TI.",
+        )
+        self.assertEqual(sen5, "Senior")
+        self.assertEqual(parse_min_experience_years(exp5), 5.0)
+
+        exp3, sen3 = extract_experience_and_seniority(
+            "Technicien informatique",
+            "Profil : Minimum de trois ans d'expérience dans un environnement Windows.",
+        )
+        self.assertEqual(sen3, "Intermédiaire")
+        self.assertEqual(parse_min_experience_years(exp3), 3.0)
+
+        _, sen_n2 = extract_experience_and_seniority("Technicien TI (niveau 2)", "Support complexe.")
+        self.assertEqual(sen_n2, "Intermédiaire")
+        _, sen_n3 = extract_experience_and_seniority("Technicien TI (niveau 3)", "Escalade infrastructure.")
+        self.assertEqual(sen_n3, "Senior")
+
+        # 2. En-tête parasite Guichet-Emplois remplacé par la vraie durée « Expérience: 1 an à moins de 2 ans »
+        ge_exp, ge_sen = extract_experience_and_seniority(
+            "développeur Web full-stack",
+            "Tâches : Concevoir le code. Expérience: 1 an à moins de 2 ans.",
+            existing_exp="Expérience et spécialisation Systèmes de gestion de contenu",
+        )
+        self.assertEqual(ge_exp, "1 an à moins de 2 ans")
+        self.assertEqual(ge_sen, "Junior / DEC")
+        self.assertEqual(parse_min_experience_years(ge_exp), 1.0)
+
+        # 3. Exclusion des postes d'enseignant / formateur hors cible praticien TI
+        self.assertFalse(is_ti_coherent_title("Enseignant Programmeur Analyste", "Enseigner Python et Java au collège."))
+        self.assertIsNone(classify_cnp_2021("Enseignant Programmeur Analyste", "Enseigner Python et Java."))
+
+        # 4. Filtrage des phrases de présentation RH dans missions_cles
+        noisy_desc = (
+            "À propos Collège CDI est le plus grand réseau de collèges privés au Canada. "
+            "Informations de base Lieu de travail : CHU de Québec. "
+            "Études: Baccalauréat. "
+            "Vous êtes à la recherche d'un stage en informatique pour l'hiver. "
+            "Principales responsabilités : Concevoir et tester des APIs REST sécurisées en Python. "
+            "Automatiser les déploiements applicatifs sous Docker et Linux."
+        )
+        missions = extract_key_missions(noisy_desc)
+        self.assertTrue(any("Concevoir et tester des APIs REST" in m for m in missions))
+        self.assertFalse(any("À propos" in m or "Informations de base" in m or "Études:" in m for m in missions))
+
+    def test_extract_candidate_location_and_strict_profile_zone_coherence(self) -> None:
+        from assistant_et_interface import match_cv_against_offers_detailed
+        from enrichissement import extract_candidate_location
+
+        # 1. Localisation extraite de l'en-tête sans confondre la ville d'études plus bas
+        cv_student_qc = (
+            "Nadia Benali\n"
+            "Québec (QC) | nadia@exemple.ca | (418) 555-0119\n"
+            "Étudiante finissante au DEC en informatique, je recherche un stage de fin d'études.\n"
+            "- Projet synthèse : API REST en Python, FastAPI, PostgreSQL, Docker, Git et SQL.\n"
+            "## FORMATION\n"
+            "DEC en Techniques de l'informatique — Cégep de Sherbrooke\n"
+        )
+        city, reg = extract_candidate_location(cv_student_qc)
+        self.assertEqual((city, reg), ("Québec", "Capitale-Nationale"))
+
+        # 2. Cohérence stricte étudiant DEC à Québec : garde uniquement le stage local / télétravail
+        off_stage_qc = enrich_offer_metadata(
+            JobBankOffer(
+                id="tc-stage-qc",
+                source_id="101",
+                source="talent-canada",
+                url="https://example.com/101",
+                titre="Stagiaire en informatique",
+                entreprise="CHU de Québec",
+                lieu="Québec (QC)",
+                modalite="Sur place",
+                est_stage=True,
+                statut_stage="confirmed_stage",
+                date_publication="2026-12-01",
+                description="Stage pratique : assister l'équipe de développement logiciel et configurer les postes.",
+            )
+        )
+        off_2yrs_qc = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-2yrs",
+                source_id="102",
+                source="guichet-emplois",
+                url="https://example.com/102",
+                titre="Développeur Python",
+                entreprise="Boréal",
+                lieu="Québec (QC)",
+                modalite="Hybride",
+                date_publication="2026-12-01",
+                competences_cles=["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "SQL"],
+                description="Tâches : Développer des services Web. Expérience: 2 ans à moins de 3 ans.",
+            )
+        )
+        off_stage_mtl = enrich_offer_metadata(
+            JobBankOffer(
+                id="jb-stage-mtl",
+                source_id="103",
+                source="jobboom",
+                url="https://example.com/103",
+                titre="Stage développeur Python",
+                entreprise="Studio MTL",
+                lieu="Montréal (QC)",
+                modalite="Sur place",
+                est_stage=True,
+                statut_stage="confirmed_stage",
+                date_publication="2026-12-01",
+                competences_cles=["Python", "FastAPI", "Docker"],
+                description="Stage sur place à Montréal en développement Python.",
+            )
+        )
+
+        prof_st, matches_st, diag_st = match_cv_against_offers_detailed(
+            cv_student_qc,
+            [off_2yrs_qc, off_stage_mtl, off_stage_qc],
+            top_n=10,
+            strict_eligibility=True,
+            zone_mode="auto",
+        )
+        self.assertEqual(prof_st.annees_experience, 0.0)
+        self.assertEqual([m.offer.id for m in matches_st], ["tc-stage-qc"])
+        self.assertEqual(diag_st["offres_eligibles_total"], 1)
+        self.assertEqual(diag_st["offres_ecartees_total"], 2)
+
+        # 3. Candidat expérimenté (DEC + Baccalauréat, 2 ans d'expérience à Québec) :
+        #    diplôme le plus élevé = Baccalauréat, aucun stage étudiant proposé, aucun poste 5 ans / Senior proposé
+        cv_inter_qc = (
+            "Karim Ouellet\n"
+            "Québec, QC | (418) 555-0142 | karim@exemple.ca\n"
+            "Développeur backend titulaire d'un Baccalauréat en informatique avec 2 ans d'expérience.\n"
+            "- Conception d'APIs REST en Python, FastAPI, PostgreSQL, Docker, Git et SQL.\n"
+            "FORMATION : Baccalauréat en informatique (Université Laval) et DEC en informatique.\n"
+        )
+        off_5yrs_senior = enrich_offer_metadata(
+            JobBankOffer(
+                id="tc-5yrs",
+                source_id="104",
+                source="talent-canada",
+                url="https://example.com/104",
+                titre="Développeur Python Senior",
+                entreprise=" Gamma ",
+                lieu="Québec (QC)",
+                date_publication="2026-12-01",
+                competences_cles=["Python", "FastAPI", "PostgreSQL", "Docker"],
+                description="Minimum de 5 ans d'expérience en développement Python.",
+            )
+        )
+        prof_k, matches_k, _ = match_cv_against_offers_detailed(
+            cv_inter_qc,
+            [off_stage_qc, off_5yrs_senior, off_2yrs_qc],
+            top_n=10,
+            strict_eligibility=True,
+            zone_mode="auto",
+        )
+        self.assertEqual(prof_k.niveau_etudes, "Universitaire (Baccalauréat)")
+        self.assertEqual(prof_k.annees_experience, 2.0)
+        self.assertEqual([m.offer.id for m in matches_k], ["ge-2yrs"])
+
+    def test_web_cv_match_strict_eligibility_zone_filters_and_diagnostics(self) -> None:
+        from dataclasses import asdict
+        from http.server import ThreadingHTTPServer
+        import re as _re
+        import threading
+        import urllib.request
+        from vue_web import create_web_handler
+
+        off_stage_qc = enrich_offer_metadata(
+            JobBankOffer(
+                id="tc-stage-qc",
+                source_id="201",
+                source="talent-canada",
+                url="https://example.com/201",
+                titre="Stagiaire développeur Python",
+                entreprise="CHU Québec",
+                lieu="Québec (QC)",
+                modalite="Sur place",
+                est_stage=True,
+                statut_stage="confirmed_stage",
+                date_publication="2026-12-05",
+                competences_cles=["Python", "SQL"],
+                description="Stage en développement Python et SQL à Québec.",
+            )
+        )
+        off_stage_mtl = enrich_offer_metadata(
+            JobBankOffer(
+                id="jb-stage-mtl",
+                source_id="202",
+                source="jobboom",
+                url="https://example.com/202",
+                titre="Stagiaire développeur Python",
+                entreprise="Agence MTL",
+                lieu="Montréal (QC)",
+                modalite="Sur place",
+                est_stage=True,
+                statut_stage="confirmed_stage",
+                date_publication="2026-12-05",
+                competences_cles=["Python", "SQL"],
+                description="Stage sur place à Montréal en Python et SQL.",
+            )
+        )
+        off_senior_qc = enrich_offer_metadata(
+            JobBankOffer(
+                id="ge-senior-qc",
+                source_id="203",
+                source="guichet-emplois",
+                url="https://example.com/203",
+                titre="Architecte logiciel Python",
+                entreprise="Corp QC",
+                lieu="Québec (QC)",
+                modalite="Hybride",
+                date_publication="2026-12-05",
+                competences_cles=["Python", "SQL"],
+                description="Expérience: 5 ans ou plus en architecture Python.",
+            )
+        )
+        cv_txt = (
+            "Nadia Benali — Québec (QC)\n"
+            "Étudiante au DEC en informatique, je recherche un stage.\n"
+            "- Développement d'une application Python et SQL avec tests automatisés.\n"
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d_dir = Path(tmp) / "data"
+            c_dir = Path(tmp) / "cache"
+            d_dir.mkdir(parents=True, exist_ok=True)
+            c_dir.mkdir(parents=True, exist_ok=True)
+            (d_dir / "offres_unifiees.json").write_text(
+                json.dumps([asdict(off_stage_qc), asdict(off_stage_mtl), asdict(off_senior_qc)], ensure_ascii=False),
+                encoding="utf-8",
+            )
+            handler = create_web_handler(data_dir=d_dir, cache_dir=c_dir, project_dir=Path(__file__).parent)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            port = server.server_address[1]
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                html_page = urllib.request.urlopen(f"{base}/").read().decode("utf-8")
+                self.assertIn("Nombre max d'offres affichées", html_page)
+                csrf = _re.search(r'<meta name="csrf-token" content="([^"]+)"', html_page).group(1)
+
+                # Mode auto strict : seul le stage à Québec est retenu
+                req_auto = urllib.request.Request(
+                    f"{base}/api/cv-match",
+                    data=json.dumps(
+                        {"cv_text": cv_txt, "top_n": 10, "zone_mode": "auto", "strict_eligibility": True}
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
+                    method="POST",
+                )
+                res_auto = json.loads(urllib.request.urlopen(req_auto).read().decode("utf-8"))
+                self.assertEqual([m["offer"]["id"] for m in res_auto["matches"]], ["tc-stage-qc"])
+                self.assertEqual(res_auto["diagnostics"]["total_offres_analysees"], 3)
+                self.assertEqual(res_auto["diagnostics"]["offres_ecartees_total"], 2)
+
+                # Mode sans filtre de zone ("all") : les 2 stages (Québec + Montréal) sont retenus, le Senior reste exclu
+                req_all = urllib.request.Request(
+                    f"{base}/api/cv-match",
+                    data=json.dumps(
+                        {"cv_text": cv_txt, "top_n": 10, "zone_mode": "all", "strict_eligibility": True}
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
+                    method="POST",
+                )
+                res_all = json.loads(urllib.request.urlopen(req_all).read().decode("utf-8"))
+                self.assertEqual({m["offer"]["id"] for m in res_all["matches"]}, {"tc-stage-qc", "jb-stage-mtl"})
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

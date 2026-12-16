@@ -1,7 +1,7 @@
 # Validation critique & Essai sur cas réels — JobTailor
 
 **Date :** 15 décembre 2026  
-**Version vérifiée :** Jeu consolidé le 15 décembre 2026 (`245` offres TI 2026 uniques, `47/47` tests unitaires hors ligne OK, `21/21` contrôles `--verifier` PASS)
+**Version vérifiée :** Jeu consolidé le 15 décembre 2026 (`242` offres TI 2026 uniques, `50/50` tests unitaires hors ligne OK, `21/21` contrôles `--verifier` PASS)
 
 ---
 
@@ -11,11 +11,11 @@
 
 | Indicateur mesuré | État 30 nov. 2026 (L3 brut) | État 15 déc. 2026 (JobTailor assaini) | Cause de l'amélioration |
 | --- | :-: | :-: | --- |
-| **Annonces Workada multi-villes** | `218 / 225` sur Guichet-Emplois | **`1 / 245`** (poste TI vérifié) | Priorité `fsrc=16` + rejet intitulés vidéo/design/e-commerce/CAO + regroupement multi-villes |
-| **Compétences inventées par défaut** | `177 / 385` (`CNP_DEFAULT_SKILLS`) | **`0 / 245`** (`32` annonces restent à `[]`) | Suppression de `CNP_DEFAULT_SKILLS`, du forçage `21222` et filtrage des négations |
-| **Vraies descriptions vs résumés** | `164 / 385` vraies descriptions | **`242 / 245` (98,8 %)** | Traçage `description_complete` + collecte directe `fsrc=16` |
-| **Offres expirées (`date_fin < aujourd'hui`)** | `249 / 385` (au 14 déc.) | **`0 / 245`** | `reference_date` par défaut = date du jour dans `is_recent_and_valid_offer` |
-| **Artefacts d'encodage (`?`, `\ufffd`)** | Présents dans descriptions/puces | **`0 / 245`** | `repair_broken_punctuation` dans `_clean_text` + contrôle dans `--verifier` |
+| **Annonces Workada multi-villes** | `218 / 225` sur Guichet-Emplois | **`1 / 242`** (poste TI vérifié) | Priorité `fsrc=16` + rejet intitulés vidéo/design/e-commerce/CAO/enseignement + regroupement multi-villes |
+| **Compétences inventées par défaut** | `177 / 385` (`CNP_DEFAULT_SKILLS`) | **`0 / 242`** (`32` annonces restent à `[]`) | Suppression de `CNP_DEFAULT_SKILLS`, du forçage `21222` et filtrage des négations |
+| **Vraies descriptions vs résumés** | `164 / 385` vraies descriptions | **`239 / 242` (98,8 %)** | Traçage `description_complete` + collecte directe `fsrc=16` |
+| **Offres expirées (`date_fin < aujourd'hui`)** | `249 / 385` (au 14 déc.) | **`0 / 242`** | `reference_date` par défaut = date du jour dans `is_recent_and_valid_offer` |
+| **Artefacts d'encodage (`?`, `\ufffd`)** | Présents dans descriptions/puces | **`0 / 242`** | `repair_broken_punctuation` dans `_clean_text` + contrôle dans `--verifier` |
 | **Respect `robots.txt` & délais** | Non activé en collecte complète (`0.35 s`) | **5 / 5 sources** (`5.0 s` GE, `≤ 2 req` Remotive) | `check_robots_permission` *fail-closed* (sauf `404`) + arrêt strict `401/403/429` |
 
 ---
@@ -52,8 +52,8 @@ python vue_web.py
 
 ## 3. Regard critique : limites observées et pistes d'amélioration
 
-1. **Rareté saisonnière des stages en décembre (`3 / 245`) :** la consolidation du 15 décembre confirme que la majorité des annonces actives en fin d'automne sont des postes *Intermédiaire* (`120`) ou *Senior* (`97`). Pour un étudiant au DEC, il est pertinent d'élargir le filtre aux **25 postes `Junior / DEC`** en complément des stages.
-2. **Résumés partenaires (`3 / 245`) :** certaines fiches agrégées via Guichet-Emplois ne fournissent pas le texte intégral sur la page Guichet-Emplois. L'interface signale désormais honnêtement `Résumé partenaire` au lieu de prétendre qu'il s'agit d'une description complète.
+1. **Rareté saisonnière des stages en décembre (`3 / 242`) :** la consolidation du 15 décembre confirme que la majorité des annonces actives en fin d'automne sont des postes *Senior* (`113`) ou *Intermédiaire* (`99`). Pour un étudiant au DEC, il est pertinent d'élargir le filtre aux **27 postes `Junior / DEC`** en complément des stages.
+2. **Résumés partenaires (`3 / 242`) :** certaines fiches agrégées via Guichet-Emplois ne fournissent pas le texte intégral sur la page Guichet-Emplois. L'interface signale désormais honnêtement `Résumé partenaire` au lieu de prétendre qu'il s'agit d'une description complète.
 3. **Moteur 100 % déterministe (sans LLM) :** l'extraction par expressions régulières (ignorant les négations explicites comme « aucune connaissance de Python ») et la rédaction par gabarits garantissent **zéro hallucination**, un coût nul et un fonctionnement hors ligne, mais le **Score d'adéquation** ne simule pas un ATS propriétaire d'entreprise et les formulations restent volontairement sobres.
 4. **Limites de l'extracteur PDF/DOCX (`pypdf`) :** les PDF scannés en image sans couche texte nécessiteraient un OCR (ex. Tesseract) ; par sécurité anti-DoS, l'application borne l'extraction à 10 Mo / 30 pages (`.pdf`) et 5 Mo XML lus en flux (`.docx`).
 5. **Portée technique `robots.txt` vs CGU/ToS :** le collecteur respecte techniquement `robots.txt` en mode strict (*fail-closed* sur erreur/`403`/`5xx`), applique les délais (`5.0 s` sur Guichet-Emplois) et s'arrête immédiatement sur `401/403/429` (`AccessBlockedError`, zéro retry). Toutefois, seuls l'API publique Remotive et Guichet-Emplois (secteur public) offrent un cadre explicitement balisé ; l'extraction automatisée sur des portails commerciaux (Jobboom, Talent.com, Jobillico) reste soumise à leurs conditions d'utilisation (CGU) dans un cadre pédagogique.

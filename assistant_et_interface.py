@@ -16,6 +16,7 @@ import io
 import json
 from pathlib import Path
 import re
+import time
 from typing import Any, Optional
 import zipfile
 from xml.etree import ElementTree
@@ -23,13 +24,16 @@ from xml.etree import ElementTree
 from collecteurs import is_recent_and_valid_offer
 from enrichissement import (
     CNP_2021_TI_DICT,
+    NON_TI_TITLE_EXCLUSIONS,
     TECH_PATTERNS,
     _normalize_for_match,
     _strip_accents,
     detect_ti_domain,
+    extract_candidate_location,
     extract_education_level,
     extract_experience_and_seniority,
     extract_tech_skills,
+    parse_min_experience_years,
 )
 from modele import JobBankOffer
 
@@ -169,6 +173,11 @@ class CandidateCVProfile:
     cherche_stage: bool
     langues: list[str] = field(default_factory=list)
     niveau_etudes: str = "Non précisé dans le CV"
+    ville_detectee: Optional[str] = None
+    region_detectee: Optional[str] = None
+    annees_experience: Optional[float] = None
+    est_etudiant_ou_finissant: bool = False
+    preuves_experience: Optional[list[str]] = None
 
 
 @dataclass
@@ -181,6 +190,8 @@ class OfferCVMatchResult:
     competences_manquantes: list[str] = field(default_factory=list)
     raisons_score: list[str] = field(default_factory=list)
     suggestions_adaptation_cv: list[str] = field(default_factory=list)
+    eligible: bool = True
+    motif_exclusion: Optional[str] = None
 
 
 @dataclass
@@ -379,7 +390,26 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
     if re.search(r"\b(?:anglais|english|bilingue|bilingual)\b", norm):
         langs.append("Anglais")
 
-    edu = extract_education_level(None, cv_text) or "Non précisé dans le CV"
+    edu = _extract_candidate_highest_education(cv_text)
+    ville_det, region_det = extract_candidate_location(cv_text)
+
+    is_student_or_grad = bool(
+        wants_stage
+        or re.search(
+            r"\b(?:etudiant\w*\s+finissant\w*|etudiant\w*\s+au\s+dec|finissant\w*\s+au\s+dec|"
+            r"nouveau\w*\s+diplome\w*|fraichement\s+diplome\w*|stage\s+de\s+fin\s+d['’\s]*etudes)\b",
+            norm,
+        )
+    )
+    explicit_cv_years = parse_min_experience_years(None, description=cv_text, est_stage=False)
+    if explicit_cv_years is not None:
+        cand_years: Optional[float] = explicit_cv_years
+    elif is_student_or_grad:
+        cand_years = 0.0
+    else:
+        cand_years = parse_min_experience_years(exp_str, description=None, est_stage=False)
+
+    _, preuves_cv = _extract_candidate_header_and_evidence(cv_text)
 
     return CandidateCVProfile(
         raw_text=cv_text,
@@ -390,33 +420,92 @@ def build_candidate_profile_from_text(cv_text: str) -> CandidateCVProfile:
         cherche_stage=wants_stage,
         langues=langs,
         niveau_etudes=edu,
+        ville_detectee=ville_det,
+        region_detectee=region_det,
+        annees_experience=cand_years,
+        est_etudiant_ou_finissant=is_student_or_grad,
+        preuves_experience=preuves_cv,
     )
 
 
-def _education_rank(edu_label: Optional[str]) -> Optional[int]:
-    """Retourne le niveau d'études minimal accepté (0=DEP, 1=DEC/Collégial, 2=Bac, 3=Maîtrise, 4=Doctorat)."""
+def _extract_candidate_highest_education(cv_text: str) -> str:
+    """Extrait le plus haut diplôme détenu ou en cours dans un CV (sans confondre DEC + Bac avec « DEC seulement »)."""
+    if not cv_text:
+        return "Non précisé dans le CV"
+    norm = _strip_accents(cv_text.lower())
+    if re.search(r"\b(?:doctorat|phd)\b", norm):
+        return "Universitaire (Doctorat / PhD)"
+    if re.search(r"\b(?:maitrise|master|m\.sc)\b", norm):
+        return "Universitaire (Maîtrise / Master)"
+    if re.search(r"\b(?:baccalaureat|bachelor|b\.sc|b\.ing|computer\s+science|genie\s+informatique|genie\s+logiciel)\b", norm):
+        return "Universitaire (Baccalauréat)"
+    if re.search(r"\b(?:dec|collegial|aec|cegep)\b", norm):
+        return "Collégial (DEC / AEC)"
+    if re.search(r"\b(?:dep|diplome\s+d\s*etudes\s+professionnelles)\b", norm):
+        return "Professionnel (DEP)"
+    return extract_education_level(None, cv_text) or "Non précisé dans le CV"
+
+
+def _education_rank(edu_label: Optional[str], *, highest: bool = False) -> Optional[int]:
+    """
+    Convertit un libellé d'études en rang numérique (0=DEP, 1=DEC/Collégial, 2=Bac, 3=Maîtrise, 4=Doctorat).
+    - `highest=False` (offre d'emploi) : rang minimal accepté (ex. « DEC ou Baccalauréat » -> 1).
+    - `highest=True` (candidat CV) : plus haut diplôme obtenu (ex. « Universitaire (Baccalauréat) » -> 2).
+    """
     if not edu_label:
         return None
     norm = _strip_accents(edu_label.lower().strip())
     if not norm or "non precise" in norm:
         return None
-    if re.search(r"\b(?:dec|collegial|aec|cegep|non\s+universitaire|college)\b", norm):
-        return 1
+    ranks: list[int] = []
     if re.search(r"\b(?:doctorat|phd)\b", norm):
-        return 4
+        ranks.append(4)
     if re.search(r"\b(?:maitrise|master)\b", norm):
-        return 3
+        ranks.append(3)
     if re.search(r"\b(?:baccalaureat|bachelor)\b", norm) or ("universit" in norm and "non universit" not in norm):
-        return 2
+        ranks.append(2)
+    if re.search(r"\b(?:dec|collegial|aec|cegep|non\s+universitaire|college)\b", norm):
+        ranks.append(1)
     if re.search(r"\b(?:dep|secondaire|professionnel)\b", norm):
-        return 0
-    return None
+        ranks.append(0)
+    if not ranks:
+        return None
+    return max(ranks) if highest else min(ranks)
 
 
-def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> OfferCVMatchResult:
+METRO_NEIGHBOR_REGIONS: dict[str, frozenset[str]] = {
+    "Capitale-Nationale": frozenset({"Capitale-Nationale", "Chaudière-Appalaches"}),
+    "Chaudière-Appalaches": frozenset({"Chaudière-Appalaches", "Capitale-Nationale"}),
+    "Montréal": frozenset({"Montréal", "Laval", "Montérégie", "Laurentides", "Lanaudière"}),
+    "Laval": frozenset({"Laval", "Montréal", "Laurentides", "Lanaudière", "Montérégie"}),
+    "Montérégie": frozenset({"Montérégie", "Montréal", "Laval", "Estrie", "Centre-du-Québec"}),
+    "Laurentides": frozenset({"Laurentides", "Laval", "Montréal", "Lanaudière"}),
+    "Lanaudière": frozenset({"Lanaudière", "Laval", "Montréal", "Laurentides"}),
+}
+
+
+def _is_remote_offer(offer: JobBankOffer) -> bool:
+    mod_norm = _strip_accents((offer.modalite or "").lower())
+    lieu_norm = _strip_accents((offer.lieu or "").lower())
+    return (
+        mod_norm == "teletravail"
+        or "teletravail" in lieu_norm
+        or "remote" in lieu_norm
+        or (offer.region_administrative == "Hors QC / Télétravail" and mod_norm != "sur place")
+    )
+
+
+def match_cv_with_offer(
+    profile: CandidateCVProfile,
+    offer: JobBankOffer,
+    *,
+    region_filter: Optional[str] = None,
+    zone_mode: str = "auto",
+    target_type: str = "auto",
+) -> OfferCVMatchResult:
     """
-    Calcule le score d'adéquation mots-clés & profil (0 à 100) entre un CV et une offre TI
-    en pénalisant les CV sans compétences ni preuves concrètes (anti keyword-stuffing).
+    Calcule le score d'adéquation mots-clés & profil (0 à 100) ET vérifie l'éligibilité
+    réelle du candidat (expérience exigée en années, séniorité, diplôme, statut stage/emploi et zone géographique).
     """
     off_skills = list(offer.competences_cles or [])
     cand_set = {s.lower(): s for s in profile.competences}
@@ -424,8 +513,17 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
     shared = [s for s in off_skills if s.lower() in cand_set]
     missing = [s for s in off_skills if s.lower() not in cand_set]
     reasons: list[str] = []
+    exclusion_reasons: list[str] = []
 
-    _, evidence_lines = _extract_candidate_header_and_evidence(profile.raw_text)
+    title_norm = _normalize_for_match(offer.titre_employeur or offer.titre)
+    if NON_TI_TITLE_EXCLUSIONS.search(title_norm):
+        exclusion_reasons.append("Intitulé hors cible praticien TI (ex. enseignement)")
+
+    evidence_lines = (
+        profile.preuves_experience
+        if profile.preuves_experience is not None
+        else _extract_candidate_header_and_evidence(profile.raw_text)[1]
+    )
     raw_norm = _strip_accents(profile.raw_text.lower())
     has_profile_context = bool(
         evidence_lines
@@ -440,6 +538,7 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
     if not profile.competences:
         tech_points = 0.0
         reasons.append("Aucune compétence TI détectée dans le CV (0 pt technique)")
+        exclusion_reasons.append("Aucune compétence TI détectée dans le CV")
     elif off_skills:
         coverage_ratio = len(shared) / len(off_skills)
         volume_bonus = min(len(shared), 4) / 4.0
@@ -449,9 +548,15 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
         elif len(off_skills) == 2:
             tech_points *= 0.90
         reasons.append(f"Technologies en commun : {len(shared)}/{len(off_skills)}")
+        if len(shared) == 0 and not (profile.cherche_stage and offer.est_stage):
+            exclusion_reasons.append("Aucune technologie commune avec l'offre")
     else:
-        tech_points = 12.0
-        reasons.append("L'offre ne liste pas de technos précises (score technique neutre)")
+        if len(profile.competences) >= 3 and ((profile.cherche_stage and offer.est_stage) or offer.domaine_ti == profile.domaine_principal):
+            tech_points = 34.0
+            reasons.append("Offre TI généraliste (sans outil imposé) compatible avec votre bagage technique")
+        else:
+            tech_points = 16.0
+            reasons.append("L'offre ne liste pas de technos précises (score technique neutre)")
 
     # 2. Preuves concrètes de projets/expérience/parcours (sur 13 points)
     if len(evidence_lines) >= 2:
@@ -473,13 +578,24 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
     else:
         domain_points = 4.0
 
-    # 4. Score Niveau de séniorité & Études (sur 20 points)
+    # 4. Score Niveau de séniorité & Années d'expérience (sur 20 points)
+    off_rank = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
+    min_off_yrs = parse_min_experience_years(offer.experience_requise, offer.description, est_stage=offer.est_stage)
+    is_student_candidate = bool(
+        profile.cherche_stage
+        or profile.est_etudiant_ou_finissant
+        or (profile.niveau_seniorite == "Étudiant / Stage" and (profile.annees_experience or 0.0) < 1.0)
+    )
+
     if profile.niveau_seniorite == "Non précisé dans le CV":
         level_points = 4.0 if profile.competences else 0.0
-        reasons.append("Séniorité / expérience non précisée dans le CV")
+        reasons.append("Séniorité / expérience TI non précisée dans le CV")
+        if off_rank >= 2 or (min_off_yrs is not None and min_off_yrs >= 1.0):
+            exclusion_reasons.append(
+                f"Expérience requise ({offer.experience_requise or offer.niveau_seniorite}) non démontrée dans le CV"
+            )
     else:
         cand_rank = SENIORITY_RANK.get(profile.niveau_seniorite, 1)
-        off_rank = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
         diff = off_rank - cand_rank
         if diff <= 0:
             level_points = 20.0
@@ -496,10 +612,64 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
 
     total_score = int(round(tech_points + substance_points + domain_points + level_points))
 
-    # Alignement du niveau d'études (DEC vs Baccalauréat / Maîtrise)
-    cand_edu_rank = _education_rank(profile.niveau_etudes)
-    off_edu_rank = _education_rank(offer.niveau_etudes)
-    if cand_edu_rank is not None and off_edu_rank is not None:
+    # Contrôle strict des années d'expérience exigées vs expérience du candidat
+    if is_student_candidate:
+        if not offer.est_stage:
+            if min_off_yrs is not None and min_off_yrs >= 1.0:
+                exp_lbl = offer.experience_requise or f"{min_off_yrs:g} an(s)"
+                total_score -= 18
+                reasons.append(f"Expérience exigée ({exp_lbl}) incompatible avec un profil aux études / finissant (-18 pts)")
+                exclusion_reasons.append(f"Exige {exp_lbl} d'expérience (profil étudiant / finissant)")
+            if off_rank >= 3:
+                total_score -= 16
+                reasons.append("Poste Senior incompatible avec une recherche de stage / débutant (-16 pts)")
+                exclusion_reasons.append("Niveau Senior incompatible avec un profil étudiant / finissant")
+            elif off_rank == 2:
+                total_score -= 10
+                reasons.append("Poste Intermédiaire non affiché comme stage (-10 pts)")
+                exclusion_reasons.append("Niveau Intermédiaire incompatible avec un profil étudiant / finissant")
+        else:
+            total_score = min(100, total_score + 14)
+            reasons.append("Bonus Stage confirmé (+14 pts)")
+    else:
+        if offer.est_stage:
+            total_score -= 20
+            reasons.append("Offre de stage étudiant alors que votre profil ne mentionne pas de recherche de stage (-20 pts)")
+            exclusion_reasons.append("Stage réservé aux étudiants")
+        if profile.annees_experience is not None and min_off_yrs is not None and min_off_yrs > (profile.annees_experience + 0.25):
+            exp_lbl = offer.experience_requise or f"{min_off_yrs:g} ans"
+            total_score -= 18
+            reasons.append(
+                f"Expérience exigée supérieure ({exp_lbl} vs {profile.annees_experience:g} an(s) détecté(s) dans votre CV, -18 pts)"
+            )
+            exclusion_reasons.append(f"Exige {exp_lbl} d'expérience (votre CV indique {profile.annees_experience:g} an(s))")
+        if profile.niveau_seniorite != "Non précisé dans le CV":
+            cand_rank_chk = SENIORITY_RANK.get(profile.niveau_seniorite, 1)
+            cand_yrs_val = profile.annees_experience if profile.annees_experience is not None else 0.0
+            if (
+                off_rank - cand_rank_chk >= 2
+                or (cand_rank_chk <= 1 and cand_yrs_val < 2.0 and off_rank >= 2)
+                or (off_rank >= 3 and (cand_rank_chk < 3 and cand_yrs_val < 4.5))
+            ):
+                total_score -= 15
+                exclusion_reasons.append(f"Niveau {offer.niveau_seniorite} trop élevé pour un profil {profile.niveau_seniorite}")
+
+    # Filtre explicite de type de poste demandé par l'utilisateur
+    if target_type == "stages" and not offer.est_stage:
+        exclusion_reasons.append("Filtre actif : stages uniquement")
+    elif target_type == "junior" and offer.niveau_seniorite not in ("Étudiant / Stage", "Junior / DEC"):
+        exclusion_reasons.append("Filtre actif : stages et postes Junior / DEC uniquement")
+
+    # 5. Alignement du niveau d'études (DEC vs Baccalauréat / Maîtrise)
+    cand_edu_rank = _education_rank(profile.niveau_etudes, highest=True)
+    off_edu_rank = _education_rank(offer.niveau_etudes, highest=False)
+    if cand_edu_rank is None and off_edu_rank is not None and off_edu_rank >= 2:
+        has_equiv_exp = not is_student_candidate and (profile.annees_experience or 0.0) >= 3.0
+        if not has_equiv_exp:
+            total_score -= 14
+            reasons.append(f"Diplôme requis ({offer.niveau_etudes}) non mentionné dans le CV (-14 pts)")
+            exclusion_reasons.append(f"Diplôme supérieur requis ({offer.niveau_etudes})")
+    elif cand_edu_rank is not None and off_edu_rank is not None:
         if off_edu_rank > cand_edu_rank:
             equiv_ok = bool(
                 re.search(
@@ -507,35 +677,51 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
                     _strip_accents(f"{offer.niveau_etudes or ''} {(offer.description or '')[:500]}".lower()),
                 )
             )
-            penalty = 8 if equiv_ok else 14
-            total_score -= penalty
-            reasons.append(
-                f"Études demandées : {offer.niveau_etudes} (écart avec votre profil {profile.niveau_etudes}"
-                f"{' — équivalence possible' if equiv_ok else ''}, -{penalty} pts)"
-            )
+            has_equiv_exp = not is_student_candidate and (profile.annees_experience or 0.0) >= 2.0
+            if equiv_ok and has_equiv_exp:
+                penalty = 6
+                total_score -= penalty
+                reasons.append(
+                    f"Études demandées : {offer.niveau_etudes} (équivalence d'expérience possible, -{penalty} pts)"
+                )
+            else:
+                penalty = 14
+                total_score -= penalty
+                reasons.append(
+                    f"Diplôme supérieur requis : {offer.niveau_etudes} (écart avec votre {profile.niveau_etudes}, -{penalty} pts)"
+                )
+                exclusion_reasons.append(f"Diplôme supérieur requis ({offer.niveau_etudes})")
         else:
             total_score = min(100, total_score + 4)
             reasons.append(f"Formation compatible ({offer.niveau_etudes})")
 
-    # Bonus / ajustement Stage si l'étudiant recherche explicitement un stage
-    if profile.cherche_stage:
-        if offer.est_stage:
-            total_score = min(100, total_score + 12)
-            reasons.append("Bonus Stage confirmé (+12 pts)")
+    # 6. Alignement géographique (ville/région détectée dans le CV ou filtre manuel)
+    active_region = (region_filter or "").strip() or (profile.region_detectee if zone_mode != "all" else None)
+    if active_region:
+        is_rem = _is_remote_offer(offer)
+        off_reg = (offer.region_administrative or "").strip()
+        neighbors = METRO_NEIGHBOR_REGIONS.get(active_region, frozenset({active_region}))
+        if off_reg == active_region:
+            total_score = min(100, total_score + 8)
+            reasons.append(f"Localisation dans votre région ({offer.ville or active_region}, +8 pts)")
+        elif is_rem:
+            total_score = min(100, total_score + 6)
+            reasons.append("Accessible depuis votre région en Télétravail (+6 pts)")
+        elif zone_mode != "strict_region" and off_reg in neighbors:
+            total_score = min(100, total_score + 4)
+            reasons.append(f"Région voisine accessible ({offer.ville or off_reg}, +4 pts)")
         else:
-            off_rank_chk = SENIORITY_RANK.get(offer.niveau_seniorite or "Intermédiaire", 2)
-            if off_rank_chk >= 3:
-                total_score -= 12
-                reasons.append("Poste Senior non affiché comme stage (-12 pts)")
-            elif off_rank_chk == 2:
-                total_score -= 6
-                reasons.append("Poste Intermédiaire non affiché comme stage (-6 pts)")
+            total_score -= 14
+            loc_lbl = offer.ville or off_reg or offer.lieu or "Autre région"
+            reasons.append(f"Hors de votre zone géographique ({loc_lbl} vs {active_region}, -14 pts)")
+            if zone_mode in ("auto", "strict_region"):
+                exclusion_reasons.append(f"Hors zone géographique ({loc_lbl} vs {active_region})")
 
     # Garde-fous anti-remplissage / profil vide
     if profile.competences and substance_points == 0.0:
-        if total_score > 62:
-            total_score = 62
-        reasons.append("Mots-clés sans contexte d'expérience ou de projet (plafonné à 62/100)")
+        if total_score > 48:
+            total_score = 48
+        reasons.append("Mots-clés sans contexte d'expérience ou de projet (plafonné à 48/100)")
     elif not profile.competences and not evidence_lines:
         total_score = min(total_score, 10)
         reasons.append("Aucune compétence TI ni preuve vérifiable détectée")
@@ -563,6 +749,7 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
             f"Adaptez votre titre de profil CV en mentionnant l'intitulé « {target_title} » ({offer.code_cnp} - {offer.domaine_ti})."
         )
 
+    is_eligible = len(exclusion_reasons) == 0
     return OfferCVMatchResult(
         offer=offer,
         score_ats=total_score,
@@ -570,27 +757,115 @@ def match_cv_with_offer(profile: CandidateCVProfile, offer: JobBankOffer) -> Off
         competences_manquantes=missing,
         raisons_score=reasons,
         suggestions_adaptation_cv=suggestions,
+        eligible=is_eligible,
+        motif_exclusion=exclusion_reasons[0] if exclusion_reasons else None,
     )
+
+
+def match_cv_against_offers_detailed(
+    cv_text: str,
+    offers: list[JobBankOffer],
+    top_n: int = 10,
+    *,
+    strict_eligibility: bool = True,
+    region_filter: Optional[str] = None,
+    zone_mode: str = "auto",
+    target_type: str = "auto",
+) -> tuple[CandidateCVProfile, list[OfferCVMatchResult], dict[str, Any]]:
+    """
+    Analyse un CV face aux offres actives, filtre les incohérences de profil / expérience / diplôme / zone
+    lorsque `strict_eligibility=True`, et retourne `(profile, matches, diagnostics)`.
+    """
+    t0 = time.perf_counter()
+    profile = build_candidate_profile_from_text(cv_text)
+    active_offers = [off for off in offers if is_recent_and_valid_offer(off)]
+
+    effective_zone_mode = zone_mode if (region_filter or profile.region_detectee) else "all"
+    all_evals = [
+        match_cv_with_offer(
+            profile,
+            off,
+            region_filter=region_filter,
+            zone_mode=effective_zone_mode,
+            target_type=target_type,
+        )
+        for off in active_offers
+    ]
+
+    exclusions_by_cat: dict[str, int] = {}
+    for ev in all_evals:
+        if not ev.eligible and ev.motif_exclusion:
+            reason_txt = ev.motif_exclusion
+            if "zone géographique" in reason_txt:
+                cat = "Hors de votre zone géographique"
+            elif "Stage réservé" in reason_txt or "Filtre actif" in reason_txt:
+                cat = reason_txt
+            elif "Diplôme supérieur" in reason_txt:
+                cat = "Diplôme supérieur requis"
+            elif "Aucune technologie commune" in reason_txt:
+                cat = "Aucune technologie commune"
+            elif "Intitulé hors cible" in reason_txt:
+                cat = "Rôle hors cible (enseignement / hors TI)"
+            else:
+                cat = "Expérience ou séniorité trop élevée pour votre profil"
+            exclusions_by_cat[cat] = exclusions_by_cat.get(cat, 0) + 1
+
+    retained = [m for m in all_evals if m.eligible] if strict_eligibility else list(all_evals)
+    retained.sort(
+        key=lambda m: (
+            1 if m.eligible else 0,
+            1 if (profile.cherche_stage and m.offer.est_stage) else 0,
+            m.score_ats,
+            len(m.competences_communes),
+            m.offer.score_pertinence_dec,
+        ),
+        reverse=True,
+    )
+    limited = retained[: max(1, top_n)]
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+
+    active_reg_lbl = (region_filter or "").strip() or (
+        f"{profile.ville_detectee + ' — ' if profile.ville_detectee else ''}{profile.region_detectee}"
+        if (profile.region_detectee and effective_zone_mode != "all")
+        else "Toutes les régions du Québec / Canada"
+    )
+    diagnostics: dict[str, Any] = {
+        "duree_analyse_ms": elapsed_ms,
+        "total_offres_analysees": len(active_offers),
+        "offres_eligibles_total": sum(1 for m in all_evals if m.eligible),
+        "offres_ecartees_total": sum(1 for m in all_evals if not m.eligible),
+        "offres_affichees": len(limited),
+        "plafond_top_n": max(1, top_n),
+        "strict_eligibility": strict_eligibility,
+        "zone_appliquee": active_reg_lbl,
+        "zone_mode": effective_zone_mode,
+        "target_type": target_type,
+        "exclusions_par_categorie": exclusions_by_cat,
+    }
+    return profile, limited, diagnostics
 
 
 def match_cv_against_offers(
     cv_text: str,
     offers: list[JobBankOffer],
     top_n: int = 10,
+    *,
+    strict_eligibility: bool = False,
+    region_filter: Optional[str] = None,
+    zone_mode: str = "all",
+    target_type: str = "auto",
 ) -> tuple[CandidateCVProfile, list[OfferCVMatchResult]]:
-    """Compare un CV à l'ensemble des offres TI et retourne le profil + les meilleures offres triées."""
-    profile = build_candidate_profile_from_text(cv_text)
-    matches = [match_cv_with_offer(profile, off) for off in offers if is_recent_and_valid_offer(off)]
-    matches.sort(
-        key=lambda m: (
-            m.score_ats,
-            1 if (profile.cherche_stage and m.offer.est_stage) else 0,
-            len(m.competences_communes),
-            m.offer.score_pertinence_dec,
-        ),
-        reverse=True,
+    """Compare un CV à l'ensemble des offres TI et retourne `(profile, matches)`."""
+    profile, matches, _ = match_cv_against_offers_detailed(
+        cv_text,
+        offers,
+        top_n=top_n,
+        strict_eligibility=strict_eligibility,
+        region_filter=region_filter,
+        zone_mode=zone_mode,
+        target_type=target_type,
     )
-    return profile, matches[: max(1, top_n)]
+    return profile, matches
 
 
 # ==============================================================================
@@ -1263,20 +1538,45 @@ def format_filtered_offers_summary(offers: list[JobBankOffer], limit: int = 15) 
 def format_cv_matching_report(
     profile: CandidateCVProfile,
     matches: list[OfferCVMatchResult],
+    diagnostics: Optional[dict[str, Any]] = None,
 ) -> str:
     """Formate le rapport complet d'appariement CV <-> Offres (Piste 4 + JobTailor_V3)."""
+    loc_str = (
+        f"{profile.ville_detectee or ''} ({profile.region_detectee})".strip()
+        if profile.region_detectee
+        else "Non précisée dans le CV"
+    )
+    exp_lbl = (
+        "0 an (Étudiant / finissant)"
+        if (profile.annees_experience == 0.0 and profile.est_etudiant_ou_finissant)
+        else (f"{profile.annees_experience:g} an(s)" if profile.annees_experience is not None else "Non précisée")
+    )
     lines = [
         "\n================================================================================",
         " ASSISTANT DE CANDIDATURE JOBTAILOR (PISTE 4) — PROFIL DÉTECTÉ DANS VOTRE CV",
         "================================================================================",
         f" • Domaine TI principal : {profile.domaine_principal}",
-        f" • Niveau / Séniorité   : {profile.niveau_seniorite} | Études : {profile.niveau_etudes}",
+        f" • Niveau / Séniorité   : {profile.niveau_seniorite} | Expérience TI : {exp_lbl} | Études : {profile.niveau_etudes}",
+        f" • Localisation détectée: {loc_str}",
         f" • Objectif & Langues   : {'Recherche de stage détectée' if profile.cherche_stage else 'Emploi / Stage'} | Langues : {', '.join(profile.langues) if profile.langues else 'Français'}",
         f" • Compétences TI ({len(profile.competences)}) : {', '.join(profile.competences) if profile.competences else 'Aucune détectée'}",
-        "\n================================================================================",
-        f" TOP {len(matches)} OFFRES TI LES PLUS COMPATIBLES AVEC VOTRE CV (SCORE D'ADÉQUATION / 100)",
-        "================================================================================",
     ]
+    if diagnostics:
+        lines.append(
+            f" • Filtrage d'éligibilité : {diagnostics.get('total_offres_analysees', 0)} offres analysées en {diagnostics.get('duree_analyse_ms', 0)} ms "
+            f"-> {diagnostics.get('offres_ecartees_total', 0)} écartées (incohérence expérience/diplôme/zone) "
+            f"-> {diagnostics.get('offres_eligibles_total', 0)} compatibles ({diagnostics.get('zone_appliquee', '')})"
+        )
+    lines.extend(
+        [
+            "\n================================================================================",
+            f" {len(matches)} OFFRE(S) TI COMPATIBLE(S) RETENUE(S) (SCORE D'ADÉQUATION / 100)",
+            "================================================================================",
+        ]
+    )
+    if not matches:
+        lines.append("\n Aucune offre active ne respecte simultanément votre niveau d'expérience, votre diplôme et votre zone géographique.")
+        return "\n".join(lines)
     for rank, m in enumerate(matches, start=1):
         o = m.offer
         title = o.titre_employeur or o.titre or "Sans titre"

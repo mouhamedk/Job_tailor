@@ -10,20 +10,20 @@
 
 | Source | Retenues | Descriptions complètes | Respect `robots.txt` & délai |
 | --- | :-: | :-: | --- |
-| **Talent.com Canada** | **75** | 75 / 75 (100 %) | `robots.txt` strict · délai HTTP `2.0 s` |
+| **Talent.com Canada** | **72** | 72 / 72 (100 %) | `robots.txt` strict · délai HTTP `2.0 s` |
 | **Jobboom Québec** | **69** | 69 / 69 (100 %) | `robots.txt` strict · délai HTTP `2.0 s` |
 | **Guichet-Emplois Canada** | **61** | 58 / 61 (direct `fsrc=16` + 3 résumés partenaires) | `robots.txt` strict · `Crawl-delay: 5.0 s` |
 | **Jobillico Québec** | **36** | 36 / 36 (100 %) | `robots.txt` strict · délai HTTP `2.0 s` |
 | **Remotive API** | **4** | 4 / 4 (100 %) | `robots.txt` strict · **2 req HTTP** (plafond 4/j) |
-| **Total unifié (`data/offres_unifiees.json`)** | **245** | **242 / 245 (98,8 %)** | 7 doublons inter-sources fusionnés · 0 doublon résiduel |
+| **Total unifié (`data/offres_unifiees.json`)** | **242** | **239 / 242 (98,8 %)** | 7 doublons inter-sources fusionnés · 0 doublon résiduel |
 
 ---
 
 ## 2. Assainissement & évolutions critiques réalisées
 
 1. **Suppression totale de l'invention de compétences (`CNP_DEFAULT_SKILLS`) et du forçage `21222` :**
-   - `213 / 245` offres ont des technologies explicitement extraites du texte (en ignorant les négations) ; `32 / 245` restent honnêtement avec `competences_cles = []`.
-   - Les annonces hors-TI détournées (ex. montage vidéo, design graphique, e-commerce, CAO) sont rejetées via `SOFT_NON_TI_TITLE_EXCLUSIONS` et `is_ti_coherent_title`.
+   - `210 / 242` offres ont des technologies explicitement extraites du texte (en ignorant les négations) ; `32 / 242` restent honnêtement avec `competences_cles = []`.
+   - Les annonces hors-TI détournées (ex. enseignement/formateur, montage vidéo, design graphique, e-commerce, CAO) sont rejetées via `NON_TI_TITLE_EXCLUSIONS`, `SOFT_NON_TI_TITLE_EXCLUSIONS` et `is_ti_coherent_title`.
    - Priorité aux employeurs directs Guichet-Emplois (`fsrc=16`) + regroupement des rediffusions partenaires multi-villes répétées : les campagnes multi-villes Workada sont passées de `218 / 225` (30 nov.) à **1** seule offre TI vérifiée.
 2. **Intégrité temporelle & encodage :**
    - `is_recent_and_valid_offer` rejette par défaut toute annonce pré-2026 ou dont `date_fin < aujourd'hui` (`0` offre expirée au `2026-12-15`).
@@ -34,12 +34,12 @@
 4. **Durcissement sécurité, éthique HTTP & honnêteté (15 déc. 2026) :**
    - Serveur Web `vue_web.py` : vérification `Host` loopback, `Origin`/`Referer`, `Content-Type: application/json`, jeton `X-CSRF-Token`, et verrou `409 Conflict` bloquant `--purger` / `--consolider-data` / `--nettoyer-cache` pendant une collecte active ; bornes `.docx` (lecture en flux `<= 5 Mo` décompressés) et `.pdf` (`<= 30 pages`).
    - Collecte HTTP & historique : arrêt immédiat sans retry sur `401/403/429`, `robots.txt` fail-closed (sauf `404`), exclusion des sources en erreur des offres `disparues`, séparation `--consolider-data` / historique CSV, blocage du chaînage de fusion et conservation des pages hors-TI valides dans `--nettoyer-cache`.
-   - Honnêteté CV / Scoring / Lettre : suppression des valeurs inventées par défaut (`Collégial DEC` / `Intermédiaire` / compétences génériques), pénalisation du remplissage de mots-clés sans projets, détection des négations dans les descriptions et renommage UI vers **Score d'adéquation (mots-clés & profil)**.
+   - Honnêteté CV / Scoring / Lettre : suppression des valeurs inventées par défaut (`Collégial DEC` / `Intermédiaire` / compétences génériques), filtrage strict de cohérence profil/offre (années d'expérience exigées y compris écrites en lettres, diplôme, stage vs emploi, détection de la ville/région du CV), pénalisation du remplissage de mots-clés sans projets et renommage UI vers **Score d'adéquation (mots-clés & profil)**.
 
 ---
 
 ## 3. Vérification & tests
 
-- **`python -m unittest discover -s . -p "test_*.py"` :** **47/47 tests OK**.
-- **`python poc_guichet_cnp_v2.py --verifier` :** **21/21 PASS** sur les `245` offres.
+- **`python -m unittest discover -s . -p "test_*.py"` :** **50/50 tests OK**.
+- **`python poc_guichet_cnp_v2.py --verifier` :** **21/21 PASS** sur les `242` offres.
 - **`.\tester_tout.ps1` :** **5/5 étapes validées**.

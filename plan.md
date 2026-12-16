@@ -12,11 +12,11 @@ Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 platefor
 | :-: | --- | --- | :-: |
 | **1** | **Guichet-Emplois Canada** | Pages directes `fsrc=16` + 1 page partenaire + fiches RDFa/`aa_jobbank_job_noccode` | **61** |
 | **2** | **Jobboom Québec** | Pages catégorie TI `_i10lfr` + JSON-LD `JobPosting` | **69** |
-| **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **75** |
+| **3** | **Talent.com Canada** | Multi-requêtes TI QC + JSON-LD `@graph` + GPS | **72** |
 | **4** | **Jobillico Québec** | Multi-requêtes TI QC + JSON-LD `JobPosting` | **36** |
 | **5** | **Remotive** | API REST JSON (≤ 2 requêtes / passe + cache 24 h) | **4** |
 
-- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **245 offres TI 2026 uniques** (**242/245 descriptions complètes**, **213/245 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
+- **Total consolidé et dédupliqué (`data/offres_unifiees.json` & `.csv`) :** **242 offres TI 2026 uniques** (**239/242 descriptions complètes**, **210/242 avec technos détectées**, **0 compétence inventée**, **0 offre expirée**, **7 fusions inter-sources**).
 
 ---
 
@@ -36,4 +36,4 @@ Le collecteur (`poc_guichet_cnp_v2.py --collecte-complete`) interroge 5 platefor
   - [x] Sécurité `vue_web.py` (`Host`, `Origin`/`Referer`, `Content-Type: application/json`, `X-CSRF-Token`, verrou `409 Conflict`, lecture `.docx`/`.pdf` bornée).
   - [x] Éthique HTTP & résilience (`401/403/429` sans retry + coupe-circuit par source, `robots.txt` fail-closed sauf `404`, écritures atomiques, sources en échec exclues des `disparues`).
   - [x] Intégrité déduplication, cache & historique (`--consolider-data` séparé de l'historique CSV, zéro chaînage inter-sources, `--nettoyer-cache` conservant les pages rejetées valides + compteur `corrompues`).
-  - [x] Honnêteté CV / Scoring / Lettre (aucun diplôme `DEC` ou niveau `Intermédiaire` par défaut, zéro cliché, négations ignorées, score anti-remplissage renommé *Score d'adéquation*, **47 tests unitaires OK**).
+  - [x] Honnêteté CV / Scoring / Lettre & cohérence profil/zone (aucun diplôme `DEC` ou niveau `Intermédiaire` par défaut, zéro cliché, négations ignorées, filtrage strict par années d'expérience / diplôme / stage / ville détectée dans le CV, diagnostic transparent en mémoire, **50 tests unitaires OK**).

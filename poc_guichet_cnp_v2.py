@@ -73,12 +73,14 @@ from enrichissement import (
     detect_stage_status,
     detect_ti_domain,
     enrich_offer_metadata,
+    extract_candidate_location,
     extract_education_level,
     extract_experience_and_seniority,
     extract_key_missions,
     extract_tech_skills,
     normalize_job_url,
     parse_iso_date,
+    parse_min_experience_years,
     parse_salary_details,
     resolve_quebec_location,
 )
@@ -150,8 +152,10 @@ def main() -> None:
     parser.add_argument("--source", type=str, default=None, help="Filtrer par source (guichet-emplois, jobboom, talent-canada, jobillico, remotive)")
     parser.add_argument("--salaire-min", type=float, default=None, help="Filtrer par salaire minimum chiffré (ex: 25 pour 25$/h ou 65000 pour 65k$/an)")
     parser.add_argument("--unite-salaire", type=str, default=None, help="Unité salariale pour --salaire-min (heure ou annee)")
-    parser.add_argument("--cv", type=str, default=None, help="Piste 4 (JobTailor) : Comparer un CV (.txt, .md, .docx, .json) aux offres TI par Score ATS (/100)")
-    parser.add_argument("--top", type=int, default=10, help="Nombre d'offres à afficher pour --cv ou --filtrer (défaut: 10)")
+    parser.add_argument("--cv", type=str, default=None, help="Piste 4 (JobTailor) : Comparer un CV (.pdf, .txt, .md, .docx, .json) aux offres TI compatibles")
+    parser.add_argument("--top", type=int, default=10, help="Nombre maximal d'offres compatibles à afficher pour --cv ou --filtrer (défaut: 10)")
+    parser.add_argument("--sans-filtre-strict", action="store_true", help="Avec --cv, afficher aussi les offres incohérentes (expérience/diplôme/séniorité trop élevés) à titre exploratoire")
+    parser.add_argument("--toutes-zones", action="store_true", help="Avec --cv, désactiver le filtrage géographique basé sur la ville détectée dans le CV")
     parser.add_argument("--lettre", type=str, default=None, help="Piste 4 (JobTailor) : Auditer/réviser une lettre de motivation (.pdf, .docx, .txt, .md) selon Vous/Moi/Nous")
     parser.add_argument("--id-offre", type=str, default=None, help="Identifiant de l'offre ciblée pour --cv / --lettre (ex: ge-50711091, tc-999)")
     parser.add_argument("--exporter-candidature", type=str, default=None, help="Dossier où enregistrer cv_adapte_<id>.md et lettre_<id>.txt")
@@ -274,6 +278,7 @@ def main() -> None:
             generate_tailored_cover_letter,
             load_offers_from_json,
             match_cv_against_offers,
+            match_cv_against_offers_detailed,
             read_cv_document,
         )
 
@@ -318,8 +323,16 @@ def main() -> None:
             if not cv_path.is_absolute() and not cv_path.exists():
                 cv_path = Path(__file__).parent / cv_path
             cv_text_loaded = read_cv_document(cv_path)
-            cv_profile, matches = match_cv_against_offers(cv_text_loaded, filtered, top_n=args.top)
-            print(format_cv_matching_report(cv_profile, matches))
+            cv_profile, matches, cv_diag = match_cv_against_offers_detailed(
+                cv_text_loaded,
+                filtered,
+                top_n=args.top,
+                strict_eligibility=not args.sans_filtre_strict,
+                region_filter=args.region,
+                zone_mode="all" if args.toutes_zones else "auto",
+                target_type="stages" if args.stages else "auto",
+            )
+            print(format_cv_matching_report(cv_profile, matches, diagnostics=cv_diag))
             if matches:
                 top_matched_offer = matches[0].offer
 

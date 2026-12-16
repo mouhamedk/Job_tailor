@@ -19,8 +19,8 @@
 | [`collecteurs/`](collecteurs/__init__.py) | 5 collecteurs spécialisés (`guichet_emplois.py`, `jobboom.py`, `talent.py`, `jobillico.py`, `remotive.py`) + utilitaires partagés (`commun.py`). |
 | [`enrichissement.py`](enrichissement.py) | Nettoyage d'encodage, classification des **14 codes CNP 2021 TI** (sans code forcé par défaut), détection vérifiée des technos TI en ignorant les négations (« aucune connaissance de… », 0 compétence inventée), salaires, séniorité et **17 régions du Québec** via [`regions_quebec.csv`](regions_quebec.csv). |
 | [`pipeline.py`](pipeline.py) | Orchestration avec coupe-circuit par source sur `401/403/429`, fusion inter-sources sans chaînage ni fusion intra-site, historique séparé de `--consolider-data`, écritures atomiques et contrôles `--verifier`. |
-| [`assistant_et_interface.py`](assistant_et_interface.py) | Lecture bornée `.pdf` (max 30 pages) / `.docx` (anti zip-bomb en flux) / `.txt` / `.md` / `.json`, filtres multi-critères, **Score d'adéquation (mots-clés & profil)** (`/100`), plan CV sans invention de diplôme/séniorité, lettre *Vous / Moi / Nous*, format commun (`JobOffer`) et portail HTML statique. |
-| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **47 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML + tests sécurité Web/HTTP/anti-hallucination). |
+| [`assistant_et_interface.py`](assistant_et_interface.py) | Lecture bornée `.pdf` (max 30 pages) / `.docx` (anti zip-bomb en flux) / `.txt` / `.md` / `.json`, détection de la ville/région et des années d'expérience du CV, filtrage strict d'éligibilité (expérience, diplôme, stage/emploi, zone géographique), **Score d'adéquation** (`/100`), plan CV sans invention, lettre *Vous / Moi / Nous*, format commun (`JobOffer`) et portail HTML statique. |
+| [`test_poc_guichet_cnp_v2.py`](test_poc_guichet_cnp_v2.py) | **50 tests unitaires 100 % hors ligne** (`unittest` + fixtures HTML + tests sécurité Web/HTTP/cohérence profil/anti-hallucination). |
 
 ---
 
@@ -28,17 +28,17 @@
 
 | Source | Offres retenues | Mode de collecte & conformité |
 | --- | :-: | --- |
-| **Talent.com Canada** | **75** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` strict, délai `2.0 s`) |
+| **Talent.com Canada** | **72** | JSON-LD `ItemList` + fiches détaillées + coordonnées GPS (`robots.txt` strict, délai `2.0 s`) |
 | **Jobboom Québec** | **69** | Catégorie TI `_i10lfr` + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
 | **Guichet-Emplois Canada** | **61** | Recherche CNP TI (`fsrc=16` direct priorisé + page générale), `span.aa_jobbank_job_noccode` (`robots.txt` strict, `Crawl-delay: 5.0 s` appliqué) |
 | **Jobillico Québec** | **36** | Requêtes TI Québec + JSON-LD `JobPosting` (`robots.txt` strict, délai `2.0 s`) |
 | **Remotive API** | **4** | API publique télétravail Canada, plafond strict **≤ 2 requêtes par passe** + cache 24 h |
-| **Total unifié (`data/offres_unifiees.json`)** | **245** | Après **7 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-15** |
+| **Total unifié (`data/offres_unifiees.json`)** | **242** | Après **7 fusions inter-sources** (`doublons`), **0 offre pré-2026**, **0 offre expirée au 2026-12-15** |
 
 Indicateurs de qualité mesurés par `--verifier` (**21/21 PASS**) :
-- **242 / 245 (98,8 %)** disposent d'une description complète (les `3` restantes sont clairement signalées comme `Résumé partenaire`).
-- **213 / 245** mentionnent explicitement des compétences techniques ; les **32** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
-- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **245 / 245** conformes au format commun `JobOffer` (18 champs).
+- **239 / 242 (98,8 %)** disposent d'une description complète (les `3` restantes sont clairement signalées comme `Résumé partenaire`).
+- **210 / 242** mentionnent explicitement des compétences techniques ; les **32** restantes gardent `competences_cles = []` (**aucune compétence devinée par défaut**).
+- **0** artefact critique d'encodage (`?` ou `\ufffd`), **0** identifiant ou URL en double, **242 / 242** conformes au format commun `JobOffer` (18 champs).
 
 ---
 
@@ -80,7 +80,7 @@ python poc_guichet_cnp_v2.py --purger
 ### Suite de tests en une commande
 
 ```powershell
-# Mode rapide (~3 s, 100 % hors ligne) : 47 tests unitaires + consolidation + --verifier + filtres + CV/lettre
+# Mode rapide (~3 s, 100 % hors ligne) : 50 tests unitaires + consolidation + --verifier + filtres + CV/lettre
 .\tester_tout.ps1
 
 # Mode complet (purge totale + collecte live respectueuse sans cache + vérification)

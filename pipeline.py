@@ -495,7 +495,7 @@ def build_collection_report(
     broken_punct_count = sum(count_broken_punctuation(o.description) for o in unified_offers)
 
     rep_dict: dict[str, Any] = {
-        "date_generation": datetime.now(timezone.utc).isoformat(),
+        "date_generation": datetime.now().astimezone().isoformat(),
         "auteur": "Mamadou — JobTailor",
         "total_offres_unifiees_ti": len(unified_offers),
         "deduplication": dedup_stats,
@@ -1743,8 +1743,15 @@ def verify_generated_dataset(data_dir: Path = DATA_DIR) -> tuple[list[tuple[bool
     old = [o for o in unified if (o.get("date_publication") or "9999") < "2026"]
     add(not old, f"0 offre publiée avant 2026 ({len(old)} trouvée(s))")
     today_iso = date.today().isoformat()
-    raw_snap = str(rep_data.get("date_generation") or "")[:10]
-    snapshot_iso = raw_snap if re.match(r"^\d{4}-\d{2}-\d{2}$", raw_snap) else today_iso
+    raw_gen = str(rep_data.get("date_generation") or "").strip()
+    snapshot_iso = today_iso
+    if raw_gen:
+        try:
+            dt_gen = datetime.fromisoformat(raw_gen.replace("Z", "+00:00"))
+            snapshot_iso = (dt_gen.astimezone().date() if dt_gen.tzinfo else dt_gen.date()).isoformat()
+        except ValueError:
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", raw_gen[:10]):
+                snapshot_iso = raw_gen[:10]
     expired_at_snap = [o for o in unified if (o.get("date_fin") or "9999-12-31") < snapshot_iso]
     expired_today = [o for o in unified if (o.get("date_fin") or "9999-12-31") < today_iso]
     if snapshot_iso == today_iso:

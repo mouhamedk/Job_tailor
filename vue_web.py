@@ -43,6 +43,7 @@ from assistant_et_interface import (
     generate_tailored_cover_letter,
     load_offers_from_json,
     match_cv_against_offers,
+    match_cv_against_offers_detailed,
     match_cv_with_offer,
     validate_common_format_records,
 )
@@ -510,14 +511,60 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
             <label for="jt-cv-text">Contenu du CV</label>
             <textarea id="jt-cv-text" placeholder="Importez un fichier .pdf/.docx ou collez votre CV ici..."></textarea>
           </div>
-          <div class="btn-row">
-            <div style="width:110px;">
-              <label for="jt-top-n" style="font-size:0.75rem;color:var(--muted);">Top N offres</label>
-              <input type="number" id="jt-top-n" value="5" min="1" max="25">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem;margin-top:0.5rem;">
+            <div class="field" style="margin:0;">
+              <label for="jt-zone-mode">Zone géographique</label>
+              <select id="jt-zone-mode">
+                <option value="auto">Ma zone détectée dans le CV (+ régions voisines &amp; Télétravail)</option>
+                <option value="strict_region">Uniquement ma région exacte &amp; Télétravail</option>
+                <option value="all">Tout le Québec / Canada (sans filtre de zone)</option>
+              </select>
             </div>
+            <div class="field" style="margin:0;">
+              <label for="jt-region-override">Région forcée (optionnel)</label>
+              <select id="jt-region-override">
+                <option value="">Auto (ville détectée dans le CV)</option>
+                <option value="Abitibi-Témiscamingue">Abitibi-Témiscamingue</option>
+                <option value="Bas-Saint-Laurent">Bas-Saint-Laurent</option>
+                <option value="Capitale-Nationale">Capitale-Nationale (Québec)</option>
+                <option value="Centre-du-Québec">Centre-du-Québec</option>
+                <option value="Chaudière-Appalaches">Chaudière-Appalaches (Lévis / Beauce)</option>
+                <option value="Côte-Nord">Côte-Nord</option>
+                <option value="Estrie">Estrie (Sherbrooke)</option>
+                <option value="Gaspésie–Îles-de-la-Madeleine">Gaspésie–Îles-de-la-Madeleine</option>
+                <option value="Lanaudière">Lanaudière</option>
+                <option value="Laurentides">Laurentides</option>
+                <option value="Laval">Laval</option>
+                <option value="Mauricie">Mauricie (Trois-Rivières)</option>
+                <option value="Montérégie">Montérégie (Longueuil / Brossard)</option>
+                <option value="Montréal">Montréal</option>
+                <option value="Nord-du-Québec">Nord-du-Québec</option>
+                <option value="Outaouais">Outaouais (Gatineau)</option>
+                <option value="Saguenay–Lac-Saint-Jean">Saguenay–Lac-Saint-Jean</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="jt-target-type">Type d'offres ciblées</label>
+              <select id="jt-target-type">
+                <option value="auto">Auto selon mon CV (stage si étudiant, emploi sinon)</option>
+                <option value="stages">Stages TI uniquement</option>
+                <option value="junior">Stages &amp; postes Junior / DEC uniquement</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="jt-top-n" title="Plafond du nombre d'offres compatibles affichées (ne complète jamais avec des offres incohérentes)">Nombre max d'offres affichées</label>
+              <input type="number" id="jt-top-n" value="10" min="1" max="25">
+            </div>
+          </div>
+          <label class="chk" style="margin-top:0.6rem;">
+            <input type="checkbox" id="jt-strict-elig" checked>
+            <span>Filtrage strict de cohérence (exclure les offres demandant plus d'années d'expérience, un diplôme supérieur ou hors de ma zone)</span>
+          </label>
+          <div class="btn-row" style="margin-top:0.65rem;">
             <button class="btn" id="btn-run-cv" type="button">Analyser CV &amp; Classer les offres</button>
           </div>
-          <div id="jt-cv-profile" style="margin-top:0.65rem;font-size:0.86rem;color:#86efac;"></div>
+          <div id="jt-cv-profile" style="margin-top:0.65rem;font-size:0.85rem;color:#86efac;"></div>
+          <div id="jt-cv-diagnostics" style="margin-top:0.5rem;font-size:0.82rem;color:#cbd5e1;"></div>
         </div>
 
         <div class="box">
@@ -867,12 +914,21 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
         sp.textContent = txt;
         badges.appendChild(sp);
       }};
-      if (extraMatch) addB("Score d'adéquation : " + extraMatch.score_ats + '/100', 'badge-score');
+      if (extraMatch) {{
+        addB("Score d'adéquation : " + extraMatch.score_ats + '/100', 'badge-score');
+        if (extraMatch.eligible === false && extraMatch.motif_exclusion) {{
+          addB('⚠ Hors profil : ' + extraMatch.motif_exclusion, 'badge-warn');
+        }}
+      }}
       if (o.nouvelle) addB('NOUVELLE', 'badge-new');
       if (o.est_stage) addB('STAGE TI', 'badge-stage');
       if (o.code_cnp) addB('CNP ' + o.code_cnp + (o.origine_cnp ? ' (' + o.origine_cnp + ')' : ''), '');
       if (o.domaine_ti) addB(o.domaine_ti, '');
       if (o.niveau_seniorite) addB(o.niveau_seniorite, '');
+      if (o.experience_requise) {{
+        const expShort = o.experience_requise.length > 44 ? o.experience_requise.slice(0, 42) + '…' : o.experience_requise;
+        addB('Exp. : ' + expShort, '');
+      }}
       addB('DEC : ' + (o.score_pertinence_dec ?? 0) + '/100', 'badge-score');
       if (o.salaire) addB(o.salaire, '');
       if (o.modalite) addB(o.modalite, '');
@@ -887,7 +943,7 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
       if ((o.competences_cles || []).length === 0) {{
         const sp = document.createElement('span');
         sp.className = 'badge';
-        sp.textContent = 'Aucune technologie explicite détectée';
+        sp.textContent = o.est_stage ? 'Stage TI généraliste (sans outil imposé)' : 'Aucune technologie explicite détectée';
         skRow.appendChild(sp);
       }} else {{
         (o.competences_cles || []).forEach(sk => {{
@@ -1101,14 +1157,72 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
 
     function renderCvMatches(res) {{
       const profEl = document.getElementById('jt-cv-profile');
+      const diagEl = document.getElementById('jt-cv-diagnostics');
       profEl.textContent = '';
+      diagEl.textContent = '';
       const p = res.profile;
-      const line = document.createElement('div');
-      line.textContent = 'Profil détecté : ' + p.domaine_principal + ' | ' + p.niveau_seniorite + ' | ' + p.niveau_etudes + ' | Compétences vérifiées (' + p.competences.length + ') : ' + (p.competences.join(', ') || 'Aucune');
-      profEl.appendChild(line);
+      const locStr = p.ville_detectee
+        ? (p.ville_detectee + (p.region_detectee ? ' (' + p.region_detectee + ')' : ''))
+        : (p.region_detectee || 'Non détecté dans le CV');
+      const expStr = (p.annees_experience === 0 && p.est_etudiant_ou_finissant)
+        ? '0 an (Étudiant / finissant)'
+        : (p.annees_experience !== null && p.annees_experience !== undefined ? (p.annees_experience + ' an(s)') : 'Non précisée');
+
+      const line1 = document.createElement('div');
+      line1.textContent = 'Profil extrait du CV : ' + p.domaine_principal + ' | ' + p.niveau_seniorite + ' | Expérience TI : ' + expStr + ' | Études : ' + p.niveau_etudes + ' | Domicile : ' + locStr;
+      profEl.appendChild(line1);
+
+      const line2 = document.createElement('div');
+      line2.style.color = '#a7f3d0';
+      line2.style.marginTop = '0.2rem';
+      line2.textContent = 'Compétences TI vérifiées (' + p.competences.length + ') : ' + (p.competences.join(', ') || 'Aucune');
+      profEl.appendChild(line2);
+
+      if (res.diagnostics) {{
+        const d = res.diagnostics;
+        const box = document.createElement('div');
+        box.style.background = 'rgba(15, 23, 42, 0.75)';
+        box.style.border = '1px solid var(--border)';
+        box.style.borderRadius = '8px';
+        box.style.padding = '0.55rem 0.75rem';
+
+        const head = document.createElement('div');
+        head.style.color = '#7dd3fc';
+        head.style.fontWeight = '600';
+        head.textContent = 'Diagnostic du moteur (en mémoire locale : ' + d.duree_analyse_ms + ' ms) : '
+          + d.total_offres_analysees + ' offres TI analysées → '
+          + d.offres_ecartees_total + ' écartées → '
+          + d.offres_eligibles_total + ' compatible(s) avec votre profil ('
+          + d.offres_affichees + ' affichée(s), plafond : ' + d.plafond_top_n + ').';
+        box.appendChild(head);
+
+        const zLine = document.createElement('div');
+        zLine.style.marginTop = '0.2rem';
+        zLine.textContent = 'Zone géographique appliquée : ' + (d.zone_appliquee || 'Toutes régions');
+        box.appendChild(zLine);
+
+        const cats = d.exclusions_par_categorie || {{}};
+        const catEntries = Object.entries(cats);
+        if (catEntries.length > 0) {{
+          const cLine = document.createElement('div');
+          cLine.style.marginTop = '0.2rem';
+          cLine.style.color = '#94a3b8';
+          cLine.textContent = 'Détail des offres incohérentes filtrées : ' + catEntries.map(([k, v]) => k + ' (' + v + ')').join(' • ');
+          box.appendChild(cLine);
+        }}
+        diagEl.appendChild(box);
+      }}
 
       const list = document.getElementById('jt-cv-matches');
       list.textContent = '';
+      if (res.diagnostics && (!res.matches || res.matches.length === 0)) {{
+        const empty = document.createElement('div');
+        empty.className = 'box';
+        empty.style.borderColor = 'var(--orange)';
+        empty.textContent = "Aucune offre active ne respecte simultanément votre niveau d'expérience, votre diplôme, vos technologies et votre zone géographique. Vous pouvez élargir « Zone géographique » à Tout le Québec / Canada ou décocher « Filtrage strict de cohérence » pour explorer les écarts (Gap Analysis).";
+        list.appendChild(empty);
+        return;
+      }}
       (res.matches || []).forEach(m => list.appendChild(renderOfferCard(m.offer, m)));
     }}
 
@@ -1181,7 +1295,17 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
     document.getElementById('btn-load-sample-cv').onclick = async () => {{
       try {{
         const ex = await apiJson('/api/examples');
-        document.getElementById('jt-cv-text').value = ex.cv || '';
+        const txt = ex.cv || '';
+        document.getElementById('jt-cv-text').value = txt;
+        if (txt.trim()) {{
+          const res = await apiJson('/api/cv-match', {{
+            method: 'POST',
+            headers: {{ 'Content-Type': 'application/json' }},
+            body: JSON.stringify({{ cv_text: txt, extract_only: true }}),
+          }});
+          renderCvMatches(res);
+          showBanner('CV exemple chargé — cliquez sur « Analyser CV & Classer les offres » pour lancer le matching.', false);
+        }}
       }} catch (e) {{ showBanner(e.message, true); }}
     }};
     document.getElementById('btn-load-sample-letter').onclick = async () => {{
@@ -1214,9 +1338,14 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
           renderCvMatches(res);
           showBanner('CV importé : ' + file.name + ' — cliquez sur « Analyser CV & Classer les offres » pour lancer le matching.', false);
         }} else {{
-          document.getElementById('jt-cv-text').value = await file.text();
-          document.getElementById('jt-cv-matches').textContent = '';
-          document.getElementById('jt-cv-profile').textContent = '';
+          const txt = await file.text();
+          document.getElementById('jt-cv-text').value = txt;
+          const res = await apiJson('/api/cv-match', {{
+            method: 'POST',
+            headers: {{ 'Content-Type': 'application/json' }},
+            body: JSON.stringify({{ cv_text: txt, extract_only: true }}),
+          }});
+          renderCvMatches(res);
           showBanner('CV importé : ' + file.name + ' — cliquez sur « Analyser CV & Classer les offres » pour lancer le matching.', false);
         }}
       }} catch (e) {{
@@ -1227,11 +1356,22 @@ def build_web_dashboard_html(csrf_token: str = "") -> str:
     document.getElementById('btn-run-cv').onclick = async () => {{
       try {{
         const cvText = document.getElementById('jt-cv-text').value;
-        const topN = Number(document.getElementById('jt-top-n').value) || 5;
+        const topN = Number(document.getElementById('jt-top-n').value) || 10;
+        const zoneMode = document.getElementById('jt-zone-mode').value || 'auto';
+        const regionFilter = document.getElementById('jt-region-override').value || '';
+        const targetType = document.getElementById('jt-target-type').value || 'auto';
+        const strictElig = document.getElementById('jt-strict-elig').checked;
         const res = await apiJson('/api/cv-match', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
-          body: JSON.stringify({{ cv_text: cvText, top_n: topN }}),
+          body: JSON.stringify({{
+            cv_text: cvText,
+            top_n: topN,
+            zone_mode: zoneMode,
+            region_filter: regionFilter,
+            target_type: targetType,
+            strict_eligibility: strictElig,
+          }}),
         }});
         renderCvMatches(res);
       }} catch (e) {{ showBanner(e.message, true); }}
@@ -1421,6 +1561,11 @@ def create_web_handler(
             if found is not None:
                 return found
         if cv_text.strip():
+            _, strict_top, _ = match_cv_against_offers_detailed(
+                cv_text, offers, top_n=1, strict_eligibility=True, zone_mode="auto"
+            )
+            if strict_top:
+                return strict_top[0].offer
             _, top = match_cv_against_offers(cv_text, offers, top_n=1)
             if top:
                 return top[0].offer
@@ -1745,19 +1890,38 @@ def create_web_handler(
                     self._send_json({"error": "Aucune offre chargée dans data/offres_unifiees.json."}, HTTPStatus.BAD_REQUEST)
                     return
                 try:
-                    top_n = max(1, min(25, int(body.get("top_n") or 5)))
+                    top_n = max(1, min(25, int(body.get("top_n") or 10)))
                 except (ValueError, TypeError):
                     self._send_json({"error": "Paramètre top_n invalide."}, HTTPStatus.BAD_REQUEST)
                     return
-                profile, matches = match_cv_against_offers(cv_text, offers, top_n=top_n)
+                strict_elig = bool(body.get("strict_eligibility", True))
+                zone_mode = str(body.get("zone_mode") or "auto").strip()
+                if zone_mode not in ("auto", "strict_region", "all"):
+                    zone_mode = "auto"
+                target_type = str(body.get("target_type") or "auto").strip()
+                if target_type not in ("auto", "stages", "junior"):
+                    target_type = "auto"
+                region_filter = str(body.get("region_filter") or "").strip() or None
+                profile, matches, diagnostics = match_cv_against_offers_detailed(
+                    cv_text,
+                    offers,
+                    top_n=top_n,
+                    strict_eligibility=strict_elig,
+                    region_filter=region_filter,
+                    zone_mode=zone_mode,
+                    target_type=target_type,
+                )
                 self._send_json(
                     {
                         "extracted_cv_text": cv_text,
                         "profile": asdict(profile),
+                        "diagnostics": diagnostics,
                         "matches": [
                             {
                                 "offer": asdict(m.offer),
                                 "score_ats": m.score_ats,
+                                "eligible": m.eligible,
+                                "motif_exclusion": m.motif_exclusion,
                                 "competences_communes": m.competences_communes,
                                 "competences_manquantes": m.competences_manquantes,
                                 "raisons_score": m.raisons_score,

@@ -182,7 +182,8 @@ NON_TI_TITLE_EXCLUSIONS = re.compile(
     r"youtube\s+creator|content\s+creator|office\s+assistant|adjoint\s+administratif|receptionniste|"
     r"video\s+annotation|data\s+annotator|"
     r"infirmier|infirmiere|prepose\s+aux\s+beneficiaires|comptable|paie|ventilation|"
-    r"gerant\s+logistique|coordonnateur\s+logistique"
+    r"gerant\s+logistique|coordonnateur\s+logistique|"
+    r"enseignant\w*|professeur\w*|formateur\w*|formatrice\w*|instructeur\w*|instructrice\w*|charge\w*\s+de\s+cours|teacher\w*"
     r")\b",
     re.I,
 )
@@ -680,6 +681,54 @@ def detect_ti_domain(
     return "tech_backend"
 
 
+_MISSION_NOISE_SUBSTRINGS: tuple[str, ...] = (
+    "semaines de vacances",
+    "assurance collective",
+    "régime de retraite",
+    "programme d'accès à l'égalité",
+    "équité en matière d'emploi",
+    "numéro du permis cnesst",
+    "veuillez envoyer votre cv",
+    "horaire flexible",
+    "options de conditions d'emploi",
+    "à propos",
+    "a propos",
+    "qui sommes-nous",
+    "qui sommes nous",
+    "informations de base",
+    "lieu de travail",
+    "milieu de travail",
+    "description du poste",
+    "ta vie chez",
+    "ta vie de stagiaire",
+    "ancien.ne.s stagiaires",
+    "anciens stagiaires",
+    "plus grand réseau de collèges",
+    "statut de l'emploi",
+    "date d'affichage",
+    "vous êtes à la recherche",
+    "vous etes a la recherche",
+    "tu es à la recherche",
+    "tu recherches des défis",
+    "établie au canada",
+    "etablie au canada",
+    "fondée en ",
+    "fondee en ",
+    "about ",
+)
+_MISSION_METADATA_PREFIX_RE = re.compile(
+    r"^(?:[ée]tudes|scolarit[ée]|salaire|r[ée]mun[ée]ration|lieu|langues?|exp[ée]rience|statut|horaire|dur[ée]e|date)\s*:",
+    re.I,
+)
+
+
+def _is_noisy_mission(text: str) -> bool:
+    low = (text or "").strip().lower()
+    if _MISSION_METADATA_PREFIX_RE.match(low):
+        return True
+    return any(noise in low for noise in _MISSION_NOISE_SUBSTRINGS)
+
+
 def extract_key_missions(description: Optional[str], rdfa_tasks: Optional[list[str]] = None) -> list[str]:
     """Extrait la liste des responsabilités / tâches clés (`missions_cles`) d'une offre."""
     missions: list[str] = []
@@ -690,21 +739,7 @@ def extract_key_missions(description: Optional[str], rdfa_tasks: Optional[list[s
         cleaned = re.sub(r"\s+", " ", cleaned)
         if len(cleaned) < 18 or len(cleaned) > 220:
             return
-        low = cleaned.lower()
-        if any(
-            noise in low
-            for noise in (
-                "semaines de vacances",
-                "assurance collective",
-                "régime de retraite",
-                "programme d'accès à l'égalité",
-                "équité en matière d'emploi",
-                "numéro du permis cnesst",
-                "veuillez envoyer votre cv",
-                "horaire flexible",
-                "options de conditions d'emploi",
-            )
-        ):
+        if _is_noisy_mission(cleaned):
             return
         key = _normalize_for_match(cleaned)
         if key and key not in seen:
@@ -720,7 +755,7 @@ def extract_key_missions(description: Optional[str], rdfa_tasks: Optional[list[s
         return missions
 
     m_ge_tasks = re.search(
-        r"T[âa]ches\s*:\s*(.+?)(?:Options de conditions|Exp[ée]rience\s*:|Renseignements|$)",
+        r"T[âa]ches\s*:\s*(.+?)(?:Syst[èe]mes de gestion|Domaine d'exp[ée]rience|Options de conditions|Exp[ée]rience\s*:|Renseignements|$)",
         description,
         re.I,
     )
@@ -734,6 +769,7 @@ def extract_key_missions(description: Optional[str], rdfa_tasks: Optional[list[s
     m_sec = re.search(
         r"(?:Principales\s+responsabilit[ée]s|Responsabilit[ée]s\s+principales|Responsabilit[ée]s\s+sp[ée]cifiques|"
         r"T[âa]ches\s+et\s+responsabilit[ée]s|Vos\s+responsabilit[ée]s|Ce\s+que\s+vous\s+ferez|"
+        r"Votre\s+quotidien|Mandat|En\s+tant\s+que\s+[^,:\n]{3,60},\s*(?:tu|vous)|"
         r"Les\s+t[âa]ches\s+typiques|VOTRE\s+R[ÔO]LE|Key\s+Responsibilities)\s*:?\s*(.+)",
         description,
         re.I,
@@ -787,6 +823,113 @@ def extract_education_level(existing_edu: Optional[str], description: Optional[s
     return None
 
 
+_WORD_TO_DIGIT: dict[str, str] = {
+    "un": "1",
+    "une": "1",
+    "one": "1",
+    "deux": "2",
+    "two": "2",
+    "trois": "3",
+    "three": "3",
+    "quatre": "4",
+    "four": "4",
+    "cinq": "5",
+    "five": "5",
+    "six": "6",
+    "sept": "7",
+    "seven": "7",
+    "huit": "8",
+    "eight": "8",
+    "neuf": "9",
+    "nine": "9",
+    "dix": "10",
+    "ten": "10",
+}
+_WORD_NUM_RE = re.compile(
+    r"\b(" + "|".join(_WORD_TO_DIGIT.keys()) + r")(?:\s*\(\s*\d{1,2}\s*\))?(?=\s+(?:a\s+|to\s+)?(?:ans?|annees?|years?|mois|months?)\b)"
+)
+
+
+def _normalize_exp_numbers(norm_text: str) -> str:
+    """Convertit les nombres écrits en lettres (« trois ans », « deux (2) ans ») en chiffres arabes."""
+    out = _WORD_NUM_RE.sub(lambda m: _WORD_TO_DIGIT[m.group(1)], norm_text)
+    # Gère aussi « un a trois ans » -> « 1 a 3 ans » quand le premier nombre précède « a/to »
+    out = re.sub(
+        r"\b(" + "|".join(_WORD_TO_DIGIT.keys()) + r")\s+(a|to)\s+(\d{1,2})\s+(ans?|annees?|years?)\b",
+        lambda m: f"{_WORD_TO_DIGIT[m.group(1)]} {m.group(2)} {m.group(3)} {m.group(4)}",
+        out,
+    )
+    return out
+
+
+def _is_valid_exp_summary(val: Optional[str]) -> bool:
+    """Vérifie qu'une chaîne `experience_requise` exprime réellement une durée ou exigence d'expérience."""
+    if not val:
+        return False
+    low = _strip_accents(val.strip().lower())
+    if low.startswith("experience et specialisation"):
+        return False
+    return bool(re.search(r"(?:\b\d{1,2}\b|\b(?:aucun\w*|atout|stage|ans?|annees?|mois|years?|months?)\b)", low))
+
+
+def parse_min_experience_years(
+    exp_text: Optional[str],
+    description: Optional[str] = None,
+    est_stage: bool = False,
+) -> Optional[float]:
+    """
+    Extrait le nombre minimal d'années d'expérience exigées (`float`) sans faux positifs
+    (ignore l'âge d'admissibilité 15-30 ans, l'ancienneté de l'entreprise « depuis 40 ans » et les vacances).
+    Retourne `0.0` si aucune expérience n'est requise (`Aucune`, `Stage`, `Expérience un atout`), ou `None` si non précisé.
+    """
+    if est_stage:
+        return 0.0
+
+    for candidate in (exp_text, description):
+        if not candidate or not _is_valid_exp_summary(candidate if candidate is exp_text else "1 an"):
+            continue
+        norm = _normalize_exp_numbers(_strip_accents(candidate.lower()))
+        # Masque les faux positifs fréquents (historique entreprise, âge programme jeunesse, vacances)
+        norm = re.sub(r"(?:depuis\s+(?:plus\s+de\s+)?|plus\s+de\s+|fonde\w*\s+il\s+y\s+a\s+)\d{2,3}\s+ans", " ", norm)
+        norm = re.sub(r"avoir\s+entre\s+\d{1,2}\s+et\s+\d{1,2}\s+ans", " ", norm)
+        norm = re.sub(r"vacances?\s+apres\s+\d{1,2}\s+ans?", " ", norm)
+
+        if candidate is exp_text:
+            if any(k in norm for k in ("aucune", "aucun", "experience un atout", "un atout", "sans experience")):
+                return 0.0
+            m_less = re.search(r"moins\s+de\s+1\s*an|(\d{1,2})\s*mois\s+a\s+moins\s+de\s+(\d{1,2})\s*(?:mois|an)", norm)
+            if m_less:
+                m1 = int(m_less.group(1)) if m_less.group(1) else 6
+                return round(min(0.9, m1 / 12.0), 2)
+            m_months_only = re.search(r"\b(\d{1,2})\s*(?:mois|months?)\b", norm)
+            if m_months_only and not re.search(r"\b\d{1,2}\s*(?:ans?|annees?|years?)\b", norm):
+                return round(int(m_months_only.group(1)) / 12.0, 2)
+            m_yr = re.search(r"\b(\d{1,2})\s*(?:a|-|–|to|\+)?\s*(?:\d{1,2}\s*)?(?:ans?|annees?|years?)\b", norm)
+            if m_yr:
+                val = int(m_yr.group(1))
+                if val <= 20:
+                    return float(val)
+
+        # Recherche contextualisée dans une description complète
+        patterns = (
+            r"(?:minimum\s+(?:de\s+|of\s+)?|au\s+moins\s+|at\s+least\s+|cumuler\s+|posseder\s+(?:au\s+moins\s+|un\s+minimum\s+de\s+)?)(\d{1,2})\s*\+?\s*(?:ans?|annees?|years?)\s+(?:d['’\s]*experience|dans\s+un\s+role|pertinent|en\s+)",
+            r"experience\s+(?:minimale|requise|confirmee|pertinente)?\s*(?:de|:|\()\s*(\d{1,2})\s*(?:a|-|–|to|\+)?\s*(?:\d{1,2})?\s*(?:ans?|annees?|years?)",
+            r"\b(\d{1,2})\s*(?:a|-|–|to)\s*\d{1,2}\s*(?:ans?|annees?|years?)\s+(?:d['’\s]*(?:experience|\w+\s+experience)|of\s+(?:\w+\s+)?experience|dans\s+un\s+(?:environnement|role))",
+            r"\b(\d{1,2})\s*\+?\s*(?:ans?|annees?|years?)\s+(?:et\s+plus\s+|ou\s+plus\s+)?(?:d['’\s]*experience|of\s+(?:\w+\s+)?experience|dans\s+un\s+role\s+de)",
+        )
+        for pat in patterns:
+            m = re.search(pat, norm)
+            if m:
+                yrs = int(m.group(1))
+                if 0 < yrs <= 20:
+                    return float(yrs)
+        m_m = re.search(r"\b(\d{1,2})\s*mois\s+d['’\s]*experience", norm)
+        if m_m:
+            return round(int(m_m.group(1)) / 12.0, 2)
+
+    return None
+
+
 def extract_experience_and_seniority(
     title: Optional[str],
     description: Optional[str],
@@ -799,42 +942,50 @@ def extract_experience_and_seniority(
     `niveau_seniorite` vaut pour les offres : `Étudiant / Stage`, `Junior / DEC`, `Intermédiaire`, `Senior`
     (ou `default_seniority` pour un CV sans signal explicite).
     """
-    exp_str: Optional[str] = existing_exp.strip() if existing_exp and existing_exp.strip() else None
+    exp_str: Optional[str] = existing_exp.strip() if (existing_exp and _is_valid_exp_summary(existing_exp)) else None
+    if exp_str and len(exp_str) > 65:
+        exp_str = re.split(r"(?:;|Comp[ée]tences\s+techniques|\n)", exp_str, maxsplit=1)[0].strip()[:65]
     desc = description or ""
 
-    if not exp_str and desc:
-        m_ge_exp = re.search(r"Exp[ée]rience\s*:\s*([^\.]+)", desc)
+    if desc:
+        m_ge_exp = re.search(r"Exp[ée]rience\s*:\s*([^\.\n;]+)", desc)
         if m_ge_exp:
-            exp_str = m_ge_exp.group(1).strip()
+            ge_candidate = m_ge_exp.group(1).strip()
+            if _is_valid_exp_summary(ge_candidate) and (not exp_str or not re.search(r"\d", exp_str)):
+                exp_str = ge_candidate
 
     if not exp_str and desc:
-        norm_d = _strip_accents(desc.lower())
+        norm_d = _normalize_exp_numbers(_strip_accents(desc.lower()))
+        norm_d = re.sub(r"(?:depuis\s+(?:plus\s+de\s+)?|plus\s+de\s+)\d{2,3}\s+ans", " ", norm_d)
+        norm_d = re.sub(r"avoir\s+entre\s+\d{1,2}\s+et\s+\d{1,2}\s+ans", " ", norm_d)
+        norm_d = re.sub(r"vacances?\s+apres\s+\d{1,2}\s+ans?", " ", norm_d)
+
         m_range = re.search(
-            r"\b(\d{1,2}\s*(?:a|-|–|to)\s*\d{1,2}|trois\s+a\s+cinq|deux\s+a\s+trois|un\s+a\s+trois)\s*(?:ans?|annees?|years?)\s+(?:d['’\s]*experience|of\s+experience|dans\s+un\s+environnement)",
+            r"(?:experience\s+(?:de\s+)?|\b)(\d{1,2})\s*(?:a|-|–|to)\s*(\d{1,2})\s*(?:ans?|annees?|years?)(?:\s+(?:d['’\s]*experience|of\s+(?:\w+\s+)?experience|dans\s+un))?",
             norm_d,
         )
-        if m_range:
-            raw_r = m_range.group(1).replace("trois a cinq", "3 à 5").replace("deux a trois", "2 à 3").replace("un a trois", "1 à 3")
-            raw_r = re.sub(r"\s+a\s+", " à ", raw_r)
-            exp_str = f"{raw_r} ans"
-        else:
+        if m_range and ("experience" in m_range.group(0) or "experience" in norm_d[max(0, m_range.start() - 35) : m_range.end() + 35]):
+            y1, y2 = int(m_range.group(1)), int(m_range.group(2))
+            if 0 < y1 <= 20 and y1 <= y2 <= 25:
+                exp_str = f"{y1} à {y2} ans"
+        if not exp_str:
             m_min = re.search(
-                r"(?:minimum\s+de\s+|au\s+moins\s+|at\s+least\s+|minimum\s+of\s+|posseder\s+un\s+minimum\s+de\s+(?:[a-z]+\s*\()?)(\d{1,2})\s*\)?\s*\+?\s*(?:ans?|annees?|years?)",
+                r"(?:minimum\s+(?:de\s+|of\s+)?|au\s+moins\s+|at\s+least\s+|posseder\s+un\s+minimum\s+de\s+|experience\s+confirmee\s*\(\s*)(\d{1,2})\s*\)?\s*\+?\s*(?:ans?|annees?|years?)",
                 norm_d,
             )
-            if m_min:
-                exp_str = f"{m_min.group(1)} ans minimum"
+            if m_min and int(m_min.group(1)) <= 20:
+                exp_str = f"{int(m_min.group(1))} ans minimum"
             else:
                 m_yrs = re.search(
-                    r"\b(\d{1,2})\s*\+?\s*(?:ans?|annees?|years?)\s+(?:ou\s+plus\s+|et\s+plus\s+)?(?:d['’\s]*experience|of\s+experience)",
+                    r"\b(\d{1,2})\s*\+?\s*(?:ans?|annees?|years?)\s+(?:ou\s+plus\s+|et\s+plus\s+)?(?:d['’\s]*experience|of\s+(?:\w+\s+)?experience|dans\s+un\s+role\s+de)",
                     norm_d,
                 )
-                if m_yrs:
-                    exp_str = f"{m_yrs.group(1)} ans"
+                if m_yrs and int(m_yrs.group(1)) <= 20:
+                    exp_str = f"{int(m_yrs.group(1))} ans"
                 else:
                     m_months = re.search(r"\b(\d{1,2})\s*mois\s+d['’\s]*experience", norm_d)
                     if m_months:
-                        exp_str = f"{m_months.group(1)} mois"
+                        exp_str = f"{int(m_months.group(1))} mois"
 
     if not exp_str and est_stage:
         exp_str = "Aucune (Stage)"
@@ -850,29 +1001,24 @@ def extract_experience_and_seniority(
     if title_is_stage or (est_stage and not title_is_senior):
         return exp_str, "Étudiant / Stage"
 
-    if re.search(r"\b(?:junior|jr|debutant\w*|entry\s+level|niveau\s+1)\b", t_norm):
-        return exp_str, "Junior / DEC"
+    min_yrs = parse_min_experience_years(exp_str, description=None, est_stage=False)
 
-    if title_is_senior:
+    if title_is_senior or (min_yrs is not None and min_yrs >= 5.0):
         return exp_str, "Senior"
 
-    if re.search(r"\b(?:intermediaire|intermediate|int)\b", t_norm):
-        return exp_str, "Intermédiaire"
-
-    if exp_str:
-        exp_low = _strip_accents(exp_str.lower())
-        if any(k in exp_low for k in ("aucune", "atout", "mois")) and "24 mois" not in exp_low and "36 mois" not in exp_low:
-            return exp_str, "Junior / DEC"
-        m_num = re.search(r"\b(\d{1,2})\b", exp_low)
-        if m_num:
-            yrs = int(m_num.group(1))
-            if "mois" in exp_low:
-                yrs = yrs // 12
-            if yrs < 2:
-                return exp_str, "Junior / DEC"
-            if yrs >= 5:
-                return exp_str, "Senior"
+    if min_yrs is not None:
+        if min_yrs >= 2.0:
             return exp_str, "Intermédiaire"
+        return exp_str, "Junior / DEC"
+
+    if re.search(r"\b(?:niveau\s+3|level\s+3|tier\s+3|n3)\b", t_norm):
+        return exp_str, "Senior"
+
+    if re.search(r"\b(?:junior|jr|debutant\w*|entry\s+level|niveau\s+1|level\s+1|tier\s+1|n1)\b", t_norm):
+        return exp_str, "Junior / DEC"
+
+    if re.search(r"\b(?:intermediaire|intermediate|int|niveau\s+2|level\s+2|tier\s+2|n2)\b", t_norm):
+        return exp_str, "Intermédiaire"
 
     if re.search(r"\b(?:technicien\w*|agent\w*\s+de\s+soutien|soutien\s+technique|help\s*desk|desktop\s+support|bureau\s+de\s+depannage)\b", t_norm):
         return exp_str, "Junior / DEC"
@@ -1057,6 +1203,60 @@ def resolve_quebec_location(
     return city, prov, region_admin, postal
 
 
+def extract_candidate_location(cv_text: str) -> tuple[Optional[str], Optional[str]]:
+    """
+    Extrait `(ville_detectee, region_administrative)` depuis l'en-tête ou les coordonnées d'un CV,
+    sans confondre « au Québec » (province) ni la ville d'une université citée plus bas avec le domicile.
+    Retourne `(None, None)` si aucune municipalité n'est détectée.
+    """
+    if not cv_text:
+        return None, None
+    idx = _load_quebec_regions_index()
+    lines = [ln.strip() for ln in cv_text.splitlines() if ln.strip()]
+
+    # Priorité aux lignes d'en-tête (avant la première section) et aux mentions explicites « Ville / Lieu / Adresse : »
+    candidate_lines: list[str] = []
+    reached_section = False
+    section_hdr_re = re.compile(
+        r"^(?:#{1,4}\s*)?(?:formation|education|etudes|experiences?|competences?|projets?|realisations?|objectif|profil|sommaire|resume|langues?|interets?|certifications?)\b"
+    )
+    for i, ln in enumerate(lines):
+        low = _strip_accents(ln.lower()).lstrip("#*-• ").strip()
+        is_explicit_loc = bool(re.match(r"^(?:ville|lieu|adresse|localisation|domicile|region)\s*:", low))
+        if section_hdr_re.match(low) and len(low) <= 48 and not is_explicit_loc:
+            reached_section = True
+        has_contact_or_prov_sep = any(c in low for c in ("@", "555-", "(418)", "(514)", "(819)", "(450)", "|")) or bool(
+            re.search(r"(?:[—–]\s*[a-zà-ÿ'\-\s]{2,25}\s*\(\s*qc\s*\)|,\s*qc\b|\(\s*qc\s*\))", ln, re.I)
+        )
+        is_school_only = any(s in low for s in ("universite", "polytechnique", "uqam", "cegep", "college")) and not has_contact_or_prov_sep
+        if is_explicit_loc or (not reached_section and i < 10 and not is_school_only):
+            candidate_lines.append(ln)
+
+    for ln in candidate_lines:
+        # Cas explicite « Québec (QC) », « Québec, QC », « Ville de Québec », « à Québec »
+        if re.search(r"\b(?:qu[ée]bec\s*(?:\(\s*qc\s*\)|,\s*qc\b)|ville\s+de\s+qu[ée]bec|[àa]\s+qu[ée]bec)\b", ln, re.I):
+            return "Québec", "Capitale-Nationale"
+
+        segments = re.split(r"\s*[|•—–;]\s*", ln)
+        for seg in segments:
+            seg_clean = re.sub(r"^(?:ville|lieu|adresse|localisation|domicile)\s*:\s*", "", seg.strip(), flags=re.I)
+            city, _, reg, _ = resolve_quebec_location(seg_clean, province="QC")
+            if city and reg:
+                return city, reg
+
+            # Recherche d'une ville connue entourée de séparateurs dans une phrase d'en-tête (« Étudiant à Lévis — ... »)
+            m_at = re.search(r"\b(?:[àa]|bas[ée]e?\s+[àa])\s+([A-ZÀ-Ÿ][A-Za-zÀ-ÿ'\-\s]{2,28}?)(?=\s*(?:[,\(|—–\-]|pour|en\b|$))", seg_clean)
+            if m_at:
+                cand_c = m_at.group(1).strip()
+                ckey = _normalize_for_match(cand_c)
+                if ckey == "quebec":
+                    return "Québec", "Capitale-Nationale"
+                if ckey in idx:
+                    return cand_c, idx[ckey]
+
+    return None, None
+
+
 def compute_dec_relevance_score(offer: JobBankOffer) -> int:
     """Calcule le score de pertinence (`0` à `100`) d'une offre TI pour un étudiant au DEC."""
     score = 0
@@ -1227,10 +1427,13 @@ def enrich_offer_metadata(
         competences=offer.competences_cles,
     )
 
-    if not offer.missions_cles or rdfa_tasks:
+    has_noisy_missions = any(_is_noisy_mission(m) for m in (offer.missions_cles or []))
+    if not offer.missions_cles or rdfa_tasks or (offer.description and has_noisy_missions):
         extracted_missions = extract_key_missions(offer.description, rdfa_tasks=rdfa_tasks)
         if extracted_missions:
             offer.missions_cles = extracted_missions
+        elif has_noisy_missions:
+            offer.missions_cles = [m for m in (offer.missions_cles or []) if not _is_noisy_mission(m)]
 
     offer.niveau_etudes = extract_education_level(offer.niveau_etudes, offer.description)
     offer.experience_requise, offer.niveau_seniorite = extract_experience_and_seniority(
